@@ -238,7 +238,9 @@ pub async fn set_autohide(app: AppHandle, on: bool) -> Result<(), String> {
 pub async fn set_panel_opacity(app: AppHandle, value: f64) -> Result<(), String> {
     let mut c = current()?;
     c.panel_opacity = Some(value.clamp(0.0, 1.0));
-    save_and_emit(&app, &c)
+    save_and_emit(&app, &c)?;
+    crate::panel::set_level(&app, value.clamp(0.0, 1.0));
+    Ok(())
 }
 #[tauri::command]
 pub async fn set_topbar(app: AppHandle, on: bool) -> Result<(), String> {

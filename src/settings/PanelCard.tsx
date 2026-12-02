@@ -31,9 +31,9 @@ export function PanelCard({ opacity }: { opacity: number }) {
     <div className="card static panelcard">
       <div className="meta">
         <b>Saat paneli</b>
-        <span>Üst bardaki saate tıklayınca açılan panel. Şeffaflığı buradan ayarla; açılış animasyonunu yeniden izleyebilirsin.</span>
+        <span>Üst bardaki saate tıklayınca açılan panel. Sola çektikçe cam incelir ve arkası görünür, 0'da tamamen saydam kalır. Açılış animasyonunu yeniden izleyebilirsin.</span>
         <div className="slider">
-          <label htmlFor="pn-op">Şeffaflık</label>
+          <label htmlFor="pn-op">Cam yoğunluğu</label>
           <input id="pn-op" type="range" min={0} max={100} value={v} onChange={(e) => slide(Number(e.target.value))} />
           <span>{v}</span>
         </div>
@@ -41,7 +41,7 @@ export function PanelCard({ opacity }: { opacity: number }) {
           Animasyonu oynat
         </button>
       </div>
-      <div className="pn-stage" style={{ ["--pn-a" as string]: v / 100 }}>
+      <div className="pn-stage" style={{ ["--pn-a" as string]: v / 100, ["--pn-b" as string]: Math.min(1, v / 50) }}>
         <div className={shown ? "mx panel in pn-preview" : "mx panel pn-preview"}>
           <PanelView s={SAMPLE.s} top={SAMPLE.top} now={new Date()} live={false} />
         </div>

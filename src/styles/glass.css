@@ -647,5 +647,5 @@ html[data-theme="light"] .mx.panel { background: rgba(255, 255, 255, var(--pn-a,
 /* Preview in the settings window: a backdrop the panel sits on. */
 .panelcard { align-items: flex-start; }
 .pn-stage { flex: none; width: 392px; padding: 16px; border-radius: 16px; background: linear-gradient(135deg, #ff7a1a, #7a2b0f 45%, #0fb5ac); }
-.mx.panel.pn-preview { position: relative; inset: auto; width: 360px; overflow: hidden; backdrop-filter: blur(22px) saturate(1.2); }
+.mx.panel.pn-preview { position: relative; inset: auto; width: 360px; overflow: hidden; backdrop-filter: blur(calc(var(--pn-b, 1) * 22px)) saturate(1.2); }
 .pn-preview .pn-box { padding: 6px 4px; }

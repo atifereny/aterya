@@ -61,11 +61,12 @@ impl Popup {
             .map_err(|e| e.to_string())?;
         let h = w.hwnd().map_err(|e| e.to_string())?.0 as isize;
         let glass = self.glass;
+        let label = self.label;
         w.run_on_main_thread(move || {
             crate::nocaption::apply(h);
             if glass {
-                let fill = crate::settings::current().map_or(0.3, |c| c.theme.opacity as f32);
-                crate::shell::glass::apply_popup(windows::Win32::Foundation::HWND(h as *mut _), fill, 18.0);
+                let level = if label == "panel" { crate::panel::level(crate::settings::current().map_or(0.3, |c| crate::settings::panel_opacity(&c))) } else { 1.0 };
+                crate::shell::glass::apply_popup(windows::Win32::Foundation::HWND(h as *mut _), level, 18.0);
             }
         })
         .map_err(|e| e.to_string())?;

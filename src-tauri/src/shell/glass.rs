@@ -91,6 +91,8 @@ struct Backdrop {
     _target: DesktopWindowTarget,
     visual: SpriteVisual,
     shape: CompositionRoundedRectangleGeometry,
+    /// How strong a popup's blur is when shown (0 = none, 1 = full); the dock does not use it.
+    level: std::cell::Cell<f32>,
 }
 
 thread_local! {
@@ -113,7 +115,7 @@ fn create_backdrop(hwnd: HWND, own_queue: bool) -> windows::core::Result<Backdro
     let shape = compositor.CreateRoundedRectangleGeometry()?;
     visual.SetClip(&compositor.CreateGeometricClipWithGeometry(&shape)?)?; // anti-aliased edge
     target.SetRoot(&visual)?;
-    Ok(Backdrop { _queue: queue, _target: target, visual, shape })
+    Ok(Backdrop { _queue: queue, _target: target, visual, shape, level: std::cell::Cell::new(1.0) })
 }
 
 /// Blur on when "Transparency effects" is on and the backdrop exists; otherwise the frontend
@@ -188,7 +190,7 @@ pub fn popup_fade(hwnd: HWND, show: bool) {
         let Some(b) = m.get(&(hwnd.0 as isize)) else { return };
         let go = || -> windows::core::Result<()> {
             let anim = b.visual.Compositor()?.CreateScalarKeyFrameAnimation()?;
-            anim.InsertKeyFrame(1.0, if show { 1.0 } else { 0.0 })?;
+            anim.InsertKeyFrame(1.0, if show { b.level.get() } else { 0.0 })?;
             anim.SetDuration(windows::Foundation::TimeSpan { Duration: FADE_MS * 10_000 })?;
             if show {
                 b.visual.SetOpacity(0.0)?;
@@ -199,9 +201,23 @@ pub fn popup_fade(hwnd: HWND, show: bool) {
     });
 }
 
-/// Puts the dock's blurred glass behind a popup's page (the page paints its tint and border over it). `fill` is the
-/// theme's opacity (0 = clear), `radius_css` the page's corner radius. Returns whether the blur is on. Main thread only.
-pub fn apply_popup(hwnd: HWND, fill: f32, radius_css: f64) -> bool {
+/// Sets how strong a popup's blur is (0 = clear glass, 1 = full), live. Main thread only.
+pub fn popup_set_level(hwnd: HWND, level: f32) {
+    POPUPS.with_borrow(|m| {
+        if let Some(b) = m.get(&(hwnd.0 as isize)) {
+            b.level.set(level);
+            if unsafe { windows::Win32::UI::WindowsAndMessaging::IsWindowVisible(hwnd) }.as_bool() {
+                let _ = b.visual.StopAnimation(&windows::core::HSTRING::from("Opacity"));
+                let _ = b.visual.SetOpacity(level);
+            }
+        }
+    });
+}
+
+/// Puts the dock's blurred glass behind a popup's page (the page paints its tint and border over it). `level` is the
+/// blur strength (0 = clear glass, 1 = full), `radius_css` the page's corner radius. Returns whether the blur is on.
+/// Main thread only.
+pub fn apply_popup(hwnd: HWND, level: f32, radius_css: f64) -> bool {
     unsafe {
         let on = BOOL(1);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &on as *const _ as _, 4);
@@ -209,11 +225,12 @@ pub fn apply_popup(hwnd: HWND, fill: f32, radius_css: f64) -> bool {
         match create_backdrop(hwnd, false) {
             Ok(b) => {
                 let _ = b.visual.SetOpacity(0.0); // faded in when the popup opens (`popup_fade`)
-                let _ = b.visual.SetIsVisible(transparency_enabled() && fill >= 0.01);
+                let _ = b.visual.SetIsVisible(transparency_enabled());
+                b.level.set(level);
                 POPUPS.with_borrow_mut(|m| m.insert(hwnd.0 as isize, b));
                 let _ = SetWindowSubclass(hwnd, Some(popup_subclass), 2, (radius_css as f32).to_bits() as usize);
                 fit_popup(hwnd, radius_css as f32); // the window may already have its size
-                log::info!("[glass] popup backdrop on (fill {fill}, blur {})", transparency_enabled());
+                log::info!("[glass] popup backdrop on (level {level}, blur {})", transparency_enabled());
                 true
             }
             Err(e) => {

@@ -5,6 +5,21 @@ use tauri::AppHandle;
 
 static POPUP: Popup = Popup::new("panel", 360, "panel://open").glass();
 
+/// Blur strength for a panel opacity setting: full from half way up, fading out below it (0 = clear glass).
+pub fn level(opacity: f64) -> f32 {
+    (opacity / 0.5).clamp(0.0, 1.0) as f32
+}
+
+/// The setting changed: the open (or hidden) panel's blur follows at once.
+pub fn set_level(app: &AppHandle, opacity: f64) {
+    use tauri::Manager;
+    if let Some(Ok(h)) = app.get_webview_window("panel").map(|w| w.hwnd()) {
+        let hv = h.0 as isize;
+        let l = level(opacity);
+        let _ = app.run_on_main_thread(move || crate::shell::glass::popup_set_level(windows::Win32::Foundation::HWND(hv as *mut _), l));
+    }
+}
+
 pub fn warm(app: &AppHandle) {
     POPUP.warm(app);
 }
