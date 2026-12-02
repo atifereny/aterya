@@ -667,7 +667,8 @@ html[data-theme="light"] .mx.panel { background: rgba(255, 255, 255, var(--pn-a,
 .tb-scaled .tray-chevron.open svg { transform: none; }
 .tb-scaled .tray-chevron:not(.open):hover svg { transform: rotate(180deg) translateY(-1px); }
 /* Hidden icons, sound, network and Bluetooth are drawn larger on the bar. */
-.tb-scaled .tray, .tb-scaled .system, .tb-scaled .btw { zoom: 1.32; }
+.tb-scaled .tray, .tb-scaled .system { zoom: 1.12; }
 .tb-scaled .tray-chevron svg { width: 16px; height: 16px; }
-.tb-scaled .btw { zoom: 1.7; }
+.tb-scaled .btw { zoom: 1.35; }
 .tb-scaled .btw .bt-dev { font-size: 9px; }
+.tb-item { display: flex; align-items: center; }

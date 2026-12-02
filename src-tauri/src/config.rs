@@ -182,6 +182,8 @@ pub struct Config {
     pub cal_local: Vec<LocalEvent>,
     /// Per-widget size factor (0.6..=3.0), missing means 1.
     pub scales: std::collections::HashMap<String, f64>,
+    /// The same for widgets while they sit on the top bar (their own sizes: the dock's are tuned for the dock).
+    pub top_scales: std::collections::HashMap<String, f64>,
     /// Brightness widget: "row" (side by side) or "column" (stacked).
     pub brightness_layout: String,
     /// Open-app marker under dock icons: "dot", "bigdot" or "line".

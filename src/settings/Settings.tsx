@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { StartIcon, START_ICONS } from "../lib/StartIcon";
-import { autostartGet, autostartSet, backupExport, backupImport, setAutoUpdate, updateCheck, updateInstall, updateState, type UpdateInfo, setAutohide, setTopbar, setClockDate, setDockEdge, setHoverLift, setDividerWidth, setIcons, setLook, demo, monitorsList, setMonitorOrder, setDock, type MonitorInfo, requestState, setIndicator, setStartIcon, floatClose, floatOpen, floatPin, quitApp, setBrightnessLayout, setWidgetScale, restartApp, setBringKey, setBringToMain, setLayout, setTheme, useSettings, type FloatCfg, type LayoutCfg, type Settings as Cfg, type ThemeCfg, type WidgetId } from "../lib/ipc";
+import { autostartGet, autostartSet, backupExport, backupImport, setAutoUpdate, updateCheck, updateInstall, updateState, type UpdateInfo, setAutohide, setTopbar, setClockDate, setDockEdge, setHoverLift, setDividerWidth, setIcons, setLook, demo, monitorsList, setMonitorOrder, setDock, type MonitorInfo, requestState, setIndicator, setStartIcon, floatClose, floatOpen, floatPin, quitApp, setBrightnessLayout, setWidgetScale, setTopWidgetScale, restartApp, setBringKey, setBringToMain, setLayout, setTheme, useSettings, type FloatCfg, type LayoutCfg, type Settings as Cfg, type ThemeCfg, type WidgetId } from "../lib/ipc";
 import { WIDGET_INFO } from "../lib/widgets";
 import { CalendarTab } from "./CalendarTab";
 import { BatteryDevices } from "./BatteryDevices";
@@ -10,7 +10,7 @@ import { PanelCard, TopbarSize } from "./PanelCard";
 import { Zoom } from "../lib/Zoom";
 import "./settings.css";
 
-type Tab = "widgets" | "order" | "dock" | "desktop" | "calendar" | "design" | "behavior";
+type Tab = "widgets" | "order" | "topbar" | "dock" | "desktop" | "calendar" | "design" | "behavior";
 
 type Scheme = "system" | "dark" | "light";
 // Accent: null follows the scheme (dark: orange, light: turquoise); the others are [dark value, light value].
@@ -60,13 +60,14 @@ function useLook(): [Look, (l: Look) => void] {
 const NAV_ICON: Record<Tab, string> = {
   widgets: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   order: "M3 6h18v12H3zM8 6v12M16 6v12",
+  topbar: "M3 4h18v5H3zM3 14h18M3 19h18",
   dock: "M3 6h18v12H3zM3 14h18",
   desktop: "M3 5h18v11H3zM8 20h8M12 16v4",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   design: "M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.4-2.1-.6-1.2.2-2.4 1.6-2.4H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z",
   behavior: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
 };
-const TAB_NAME: Record<Tab, string> = { widgets: "Widget'lar", order: "Çubuk", dock: "Dock", desktop: "Masaüstü", calendar: "Takvim", design: "Tasarım", behavior: "Davranış" };
+const TAB_NAME: Record<Tab, string> = { widgets: "Widget'lar", order: "Çubuk", topbar: "Üst bar", dock: "Dock", desktop: "Masaüstü", calendar: "Takvim", design: "Tasarım", behavior: "Davranış" };
 
 const CATEGORIES: { name: string; desc: string }[] = [
   { name: "Uygulamalar ve dosyalar", desc: "Başlat, sabit uygulamalar, son açılanlar, arama, komutlar." },
@@ -237,10 +238,115 @@ function Order({ layout, topbar, floating, layout_scales, dividerWidth }: { layo
   );
 }
 
+
+/** The top bar's own page: the bar on or off, its size, the widgets on it (on/off, order, size) and its clock panel. */
+function TopbarTab({ s }: { s: Cfg }) {
+  const { layout, topScales } = s;
+  const [drag, setDrag] = useState<WidgetId | null>(null);
+  const [live, setLive] = useState<WidgetId[] | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const onBar = live ?? layout.top;
+  const rest = TOP_IDS.filter((id) => !layout.top.includes(id));
+  const over = (x: number, y: number) => (document.elementFromPoint(x, y)?.closest("[data-tid]") as HTMLElement | null)?.dataset.tid as WidgetId | undefined;
+  const end = () => {
+    if (live) void setLayout({ ...layout, top: live });
+    setDrag(null);
+    setLive(null);
+  };
+  const toggle = (id: WidgetId, on: boolean) => void setLayout({ ...layout, top: on ? [...layout.top, id] : layout.top.filter((t) => t !== id) });
+  const row = (id: WidgetId, on: boolean) => {
+    const w = WIDGET_INFO[id];
+    const size = Math.round((topScales[id] ?? 1) * 100);
+    return (
+      <div key={id} data-tid={on ? id : undefined} className={`card static tbrow${drag === id ? " dragging" : ""}${on ? "" : " off"}`}>
+        {on ? (
+          <span
+            className="grip tbgrip"
+            title="Sürükleyip bırakarak sırayı değiştir"
+            aria-hidden
+            onPointerDown={(e) => {
+              e.preventDefault();
+              box.current!.setPointerCapture(e.pointerId);
+              setDrag(id);
+            }}
+          >
+            ⋮⋮
+          </span>
+        ) : (
+          <span className="grip tbgrip dis" aria-hidden>
+            ⋮⋮
+          </span>
+        )}
+        <div className="pvbox tbprev">
+          <Preview id={id} zoom={0.6} scale={topScales[id]} fit={{ w: 170, h: 56 }} />
+        </div>
+        <div className="meta">
+          <b>{w.label}</b>
+          {on && (
+            <div className="sizer">
+              <span>Boyut</span>
+              <input type="range" min={60} max={200} step={5} value={size} onChange={(e) => void setTopWidgetScale(id, Number(e.target.value) / 100)} aria-label={`${w.label} boyutu`} />
+              <b>{size}%</b>
+              {size !== 100 && (
+                <button className="keybtn" onClick={() => void setTopWidgetScale(id, 1)}>
+                  Sıfırla
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <Switch on={on} onChange={(v) => toggle(id, v)} label={`${w.label} üst barda göster`} />
+      </div>
+    );
+  };
+  return (
+    <>
+      <h2>Üst bar</h2>
+      <p className="sub">Ekranın üstündeki ince bar. Sol tarafta öndeki uygulama, sağ tarafta seçtiğin widget'lar durur.</p>
+      <div className="card static">
+        <div className="meta">
+          <b>Üst bar</b>
+          <span>Pencereler barın altında başlar. Dock üst kenardayken kapalı kalır.</span>
+        </div>
+        <Switch on={s.topbar} label="Üst bar" onChange={(v) => void setTopbar(v)} />
+      </div>
+      <TopbarSize scale={s.topbarScale} />
+      <h3 className="sub-h">Bardaki widget'lar</h3>
+      <p className="note">Açık olanlar bar üzerinde soldan sağa bu sırayla durur. Tutamaçtan (⋮⋮) sürükleyip bırakarak sırayı değiştir. Kapattığın widget dock'a geri döner.</p>
+      <div
+        ref={box}
+        className="tbrows"
+        onPointerMove={(e) => {
+          if (!drag) return;
+          const to = over(e.clientX, e.clientY);
+          if (!to || to === drag) return;
+          const cur = live ?? layout.top;
+          if (!cur.includes(to)) return;
+          const next = cur.filter((w) => w !== drag);
+          next.splice(cur.indexOf(to), 0, drag);
+          setLive(next);
+        }}
+        onPointerUp={end}
+        onPointerCancel={end}
+      >
+        {onBar.map((id) => row(id, true))}
+        {!onBar.length && <span className="note">Barda widget yok. Aşağıdan ekle.</span>}
+      </div>
+      {rest.length > 0 && (
+        <>
+          <h3 className="sub-h">Eklenebilecekler</h3>
+          {rest.map((id) => row(id, false))}
+        </>
+      )}
+      <PanelCard opacity={s.panelOpacity} />
+    </>
+  );
+}
+
 /** Widgets the top bar can show (the backend's `TOP_WIDGETS`). */
 const TOP_IDS: WidgetId[] = (Object.keys(WIDGET_INFO) as WidgetId[]).filter((id) => id !== "apps");
 
-function Catalog({ layout, topbar, floating, goDesktop, scales, brightnessLayout, clockDate, batPrefs }: { layout: LayoutCfg; topbar: boolean; floating: FloatCfg[]; goDesktop: () => void; scales: Cfg["scales"]; brightnessLayout: Cfg["brightnessLayout"]; clockDate: boolean; batPrefs: Cfg["batPrefs"] }) {
+function Catalog({ layout, topbar, topScales, floating, goDesktop, scales, brightnessLayout, clockDate, batPrefs }: { layout: LayoutCfg; topbar: boolean; topScales: Cfg["topScales"]; floating: FloatCfg[]; goDesktop: () => void; scales: Cfg["scales"]; brightnessLayout: Cfg["brightnessLayout"]; clockDate: boolean; batPrefs: Cfg["batPrefs"] }) {
   // On means "somewhere on screen": a newly enabled widget goes to the desktop, and "Çubuğa ekle" moves it into the dock.
   const toggle = async (id: WidgetId, on: boolean) => {
     const floats = floating.some((f) => f.id === id);
@@ -287,7 +393,7 @@ function Catalog({ layout, topbar, floating, goDesktop, scales, brightnessLayout
               return (
                 <div key={id} className={visible ? "card static" : "card static off"}>
                   <div className="pvbox">
-                    <Preview id={id} zoom={0.85} scale={scales[id]} fit={{ w: 252, h: 84 }} />
+                    <Preview id={id} zoom={0.85} scale={(onTop(id) ? topScales : scales)[id]} fit={{ w: 252, h: 84 }} />
                   </div>
                   <div className="meta">
                     <b>{w.label}</b>
@@ -295,10 +401,10 @@ function Catalog({ layout, topbar, floating, goDesktop, scales, brightnessLayout
                     {id !== "apps" && (
                       <div className="sizer">
                         <span>Boyut</span>
-                        <input type="range" min={60} max={300} step={5} value={Math.round((scales[id] ?? 1) * 100)} onChange={(e) => void setWidgetScale(id, Number(e.target.value) / 100)} aria-label={`${w.label} boyutu`} />
-                        <b>{Math.round((scales[id] ?? 1) * 100)}%</b>
-                        {(scales[id] ?? 1) !== 1 && (
-                          <button className="keybtn" onClick={() => void setWidgetScale(id, 1)}>
+                        <input type="range" min={60} max={onTop(id) ? 200 : 300} step={5} value={Math.round(((onTop(id) ? topScales : scales)[id] ?? 1) * 100)} onChange={(e) => void (onTop(id) ? setTopWidgetScale : setWidgetScale)(id, Number(e.target.value) / 100)} aria-label={`${w.label} boyutu`} />
+                        <b>{Math.round(((onTop(id) ? topScales : scales)[id] ?? 1) * 100)}%</b>
+                        {((onTop(id) ? topScales : scales)[id] ?? 1) !== 1 && (
+                          <button className="keybtn" onClick={() => void (onTop(id) ? setTopWidgetScale : setWidgetScale)(id, 1)}>
                             Sıfırla
                           </button>
                         )}
@@ -460,15 +566,6 @@ function DockTab({ s }: { s: Cfg }) {
         </div>
         <Switch on={s.dockAutohide} label="Otomatik gizle" onChange={(v) => void setAutohide(v)} />
       </div>
-      <div className="card static">
-        <div className="meta">
-          <b>Üst bar</b>
-          <span>Ekranın üstünde ince bir bar. Pencereler barın altında başlar. Dock üst kenardayken kapalı kalır.</span>
-        </div>
-        <Switch on={s.topbar} label="Üst bar" onChange={(v) => void setTopbar(v)} />
-      </div>
-      <TopbarSize scale={s.topbarScale} />
-      <PanelCard opacity={s.panelOpacity} />
       <div className="card static">
         <div className="meta">
           <b>Konum</b>
@@ -994,7 +1091,7 @@ export function Settings() {
           </button>
         </div>
       </nav>
-      <main>{tab === "widgets" ? <Catalog layout={s.layout} topbar={s.topbar} floating={s.floating} goDesktop={() => setTab("desktop")} scales={s.scales} brightnessLayout={s.brightnessLayout} clockDate={s.clockDate} batPrefs={s.batPrefs} /> : tab === "order" ? <Order layout={s.layout} topbar={s.topbar} floating={s.floating} layout_scales={s.scales} dividerWidth={s.dividerWidth} /> : tab === "dock" ? <DockTab s={s} /> : tab === "desktop" ? <Desktop floating={s.floating} /> : tab === "calendar" ? <CalendarTab /> : tab === "design" ? <Design theme={s.theme} startIcon={s.startIcon} look={look} setLook={setLook} s={s} /> : <Behavior bringToMain={s.bringToMain} bringKey={s.bringKey} indicator={s.indicator} hoverLift={s.hoverLift} s={s} />}</main>
+      <main>{tab === "widgets" ? <Catalog layout={s.layout} topbar={s.topbar} topScales={s.topScales} floating={s.floating} goDesktop={() => setTab("desktop")} scales={s.scales} brightnessLayout={s.brightnessLayout} clockDate={s.clockDate} batPrefs={s.batPrefs} /> : tab === "order" ? <Order layout={s.layout} topbar={s.topbar} floating={s.floating} layout_scales={s.scales} dividerWidth={s.dividerWidth} /> : tab === "topbar" ? <TopbarTab s={s} /> : tab === "dock" ? <DockTab s={s} /> : tab === "desktop" ? <Desktop floating={s.floating} /> : tab === "calendar" ? <CalendarTab /> : tab === "design" ? <Design theme={s.theme} startIcon={s.startIcon} look={look} setLook={setLook} s={s} /> : <Behavior bringToMain={s.bringToMain} bringKey={s.bringKey} indicator={s.indicator} hoverLift={s.hoverLift} s={s} />}</main>
       </div>
     </div>
   );

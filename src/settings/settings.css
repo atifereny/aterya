@@ -209,3 +209,11 @@ html:has(.st-shell), html:has(.st-shell) body, html:has(.st-shell) #root { backg
 .st .batdev-t b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st .batdev-t em { font-style: normal; font-size: 11.5px; color: var(--dim); }
 .st .batdev input[type="checkbox"] { accent-color: var(--acc); width: 16px; height: 16px; cursor: pointer; }
+
+/* Top bar page. */
+.st .tbrows { display: flex; flex-direction: column; gap: 0; touch-action: none; }
+.st .tbrow { gap: 12px; }
+.st .tbrow.dragging { transform: scale(1.01); border-color: var(--acc); background: var(--acc-soft); }
+.st .tbgrip { cursor: grab; margin: 0; flex: none; user-select: none; -webkit-user-select: none; touch-action: none; padding: 6px 2px; }
+.st .tbgrip.dis { opacity: 0.25; cursor: default; }
+.st .tbprev { flex: none; width: 170px; height: 56px; display: grid; place-items: center; overflow: hidden; }

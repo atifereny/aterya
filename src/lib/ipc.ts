@@ -245,6 +245,8 @@ export interface Settings {
   bringKey: string;
   floating: FloatCfg[];
   scales: Partial<Record<WidgetId, number>>;
+  /** Sizes of the widgets that sit on the top bar. */
+  topScales: Partial<Record<WidgetId, number>>;
   brightnessLayout: "row" | "column";
   indicator: "dot" | "bigdot" | "line";
   startIcon: StartIconKind;
@@ -287,6 +289,7 @@ export const autostartGet = () => invoke<boolean>("autostart_get");
 export const autostartSet = (on: boolean) => invoke<void>("autostart_set", { on });
 export const setStartIcon = (value: StartIconKind) => invoke<void>("set_start_icon", { value });
 export const setIndicator = (value: "dot" | "bigdot" | "line") => invoke<void>("set_indicator", { value });
+export const setTopWidgetScale = (id: WidgetId, scale: number) => invoke<void>("set_top_widget_scale", { id, scale });
 export const setWidgetScale = (id: WidgetId, scale: number) => invoke<void>("set_widget_scale", { id, scale });
 export const setBatteryPref = (id: string, show: boolean) => invoke<void>("set_battery_pref", { id, show });
 export const batteryList = () => invoke<DeviceBattery[]>("battery_list");

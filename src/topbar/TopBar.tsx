@@ -109,7 +109,10 @@ export function TopBar() {
       )}
       <div className="tb-right">
         {(settings?.layout.top ?? []).map((id) => (
-          <Item key={id} id={id} />
+          // The widget's "Boyut" slider (Settings > Widget'lar) sizes it here while it sits on the bar.
+          <div key={id} className="tb-item" style={{ zoom: settings?.topScales[id] ?? 1 }}>
+            <Item id={id} />
+          </div>
         ))}
       </div>
     </div>
