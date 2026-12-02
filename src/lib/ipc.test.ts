@@ -6,6 +6,7 @@ it("event names match the backend contract", () => {
     "apps://changed",
     "tray://changed",
     "media://changed",
+    "media://sessions",
     "weather://changed",
     "claude://changed",
     "battery://changed",

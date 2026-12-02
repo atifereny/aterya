@@ -107,6 +107,47 @@ fn list_blocking() -> Vec<MixerApp> {
     apps
 }
 
+/// Whether the audio session of the exe at `key` belongs to the media session `source` (its SourceAppUserModelId:
+/// "Spotify.exe", or a Store app's "Publisher.App_hash!App").
+fn key_matches(key: &str, source: &str) -> bool {
+    let file = key.rsplit('\\').next().unwrap_or(key).to_lowercase();
+    let stem = file.strip_suffix(".exe").unwrap_or(&file);
+    let src = source.to_lowercase();
+    if let Some(s) = src.strip_suffix(".exe") {
+        return s == stem;
+    }
+    stem.len() >= 4 && src.contains(stem)
+}
+
+/// Exe path of the audio session that plays for the media session `source`, if there is one.
+pub fn source_path(source: &str) -> Option<String> {
+    sessions(false).ok()?.into_iter().map(|(k, _)| k).find(|k| key_matches(k, source))
+}
+
+/// (volume %, muted) of the app behind `source`.
+pub fn source_volume(source: &str) -> Option<(u8, bool)> {
+    let (_, v) = sessions(false).ok()?.into_iter().find(|(k, _)| key_matches(k, source))?;
+    unsafe { Some(((v.GetMasterVolume().ok()? * 100.0).round() as u8, v.GetMute().ok()?.as_bool())) }
+}
+
+/// Sets the volume (`Ok(value)`) or the mute (`Err(muted)`) of every audio session of the app behind `source`.
+pub fn source_set(source: &str, change: Result<u8, bool>) -> bool {
+    let mut any = false;
+    for (k, v) in sessions(false).unwrap_or_default() {
+        if !key_matches(&k, source) {
+            continue;
+        }
+        any = true;
+        unsafe {
+            let _ = match change {
+                Ok(value) => v.SetMasterVolume(f32::from(value.min(100)) / 100.0, std::ptr::null()),
+                Err(muted) => v.SetMute(muted, std::ptr::null()),
+            };
+        }
+    }
+    any
+}
+
 #[tauri::command]
 pub async fn mixer_list() -> Vec<MixerApp> {
     tauri::async_runtime::spawn_blocking(list_blocking).await.unwrap_or_default()
@@ -267,6 +308,14 @@ pub async fn mixer_fit(app: AppHandle, rows: usize) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn media_sessions_find_their_audio_session() {
+        assert!(key_matches(r"C:\Program Files\Google\Chrome\chrome.exe", "chrome.exe"));
+        assert!(key_matches(r"C:\Users\a\Spotify.exe", "Spotify.exe"));
+        assert!(key_matches(r"C:\Users\a\Spotify.exe", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"));
+        assert!(!key_matches(r"C:\Users\a\chrome.exe", "msedge.exe"));
+        assert!(!key_matches("system", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"), "short names never match by containment");
+    }
     #[test]
     fn names() {
         assert_eq!(display_name(r"C:\Apps\spotify.exe"), "Spotify");

@@ -54,6 +54,7 @@ export const EVENTS = {
   apps: "apps://changed",
   tray: "tray://changed",
   media: "media://changed",
+  mediaSessions: "media://sessions",
   weather: "weather://changed",
   claude: "claude://changed",
   battery: "battery://changed",
@@ -258,6 +259,7 @@ export interface Settings {
   topbar: boolean;
   panelOpacity: number;
   topbarScale: number;
+  topbarMedia: boolean;
   hoverLift: boolean;
   clockDate: boolean;
   batPrefs: Record<string, boolean>;
@@ -278,6 +280,21 @@ export const setHoverLift = (on: boolean) => invoke<void>("set_hover_lift", { on
 export const setAutohide = (on: boolean) => invoke<void>("set_autohide", { on });
 export const glassBlur = () => invoke<boolean>("glass_blur");
 export const setAnchor = (top: boolean) => invoke<void>("set_anchor", { top });
+/** One app that plays something, as the top bar lists them. */
+export interface MediaSession {
+  id: string;
+  name: string;
+  title: string;
+  artist: string;
+  artDataUrl: string | null;
+  playing: boolean;
+  icon: string;
+}
+export const mediaSessionControl = (id: string, action: "prev" | "toggle" | "next") => invoke<void>("media_session_control", { id, action });
+export const mediaVolumeGet = (id: string) => invoke<{ volume: number; muted: boolean } | null>("media_volume_get", { id });
+export const mediaVolumeSet = (id: string, value: number) => invoke<boolean>("media_volume_set", { id, value });
+export const mediaMuteSet = (id: string, muted: boolean) => invoke<boolean>("media_mute_set", { id, muted });
+export const setTopbarMedia = (on: boolean) => invoke<void>("set_topbar_media", { on });
 export const setTopbarScale = (value: number) => invoke<void>("set_topbar_scale", { value });
 export const setPanelOpacity = (value: number) => invoke<void>("set_panel_opacity", { value });
 export const setTopbar = (on: boolean) => invoke<void>("set_topbar", { on });

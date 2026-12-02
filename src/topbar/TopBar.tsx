@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { EVENTS, batteryGet, setAnchor, panelToggle, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
 import { applyLook } from "../lib/look";
+import { MediaCenter } from "./MediaCenter";
 import { WIDGET_INFO } from "../lib/widgets";
 import { formatClock } from "../lib/clock";
 import { useSensors } from "../widgets/Rings";
@@ -107,6 +108,7 @@ export function TopBar() {
           <b>{a.name}</b>
         </div>
       )}
+      {settings?.topbarMedia !== false && <MediaCenter />}
       <div className="tb-right">
         {(settings?.layout.top ?? []).map((id) => (
           // The widget's "Boyut" slider (Settings > Widget'lar) sizes it here while it sits on the bar.

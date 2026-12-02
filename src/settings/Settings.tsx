@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { StartIcon, START_ICONS } from "../lib/StartIcon";
-import { autostartGet, autostartSet, backupExport, backupImport, setAutoUpdate, updateCheck, updateInstall, updateState, type UpdateInfo, setAutohide, setTopbar, setClockDate, setDockEdge, setHoverLift, setDividerWidth, setIcons, setLook, demo, monitorsList, setMonitorOrder, setDock, type MonitorInfo, requestState, setIndicator, setStartIcon, floatClose, floatOpen, floatPin, quitApp, setBrightnessLayout, setWidgetScale, setTopWidgetScale, restartApp, setBringKey, setBringToMain, setLayout, setTheme, useSettings, type FloatCfg, type LayoutCfg, type Settings as Cfg, type ThemeCfg, type WidgetId } from "../lib/ipc";
+import { autostartGet, autostartSet, backupExport, backupImport, setAutoUpdate, updateCheck, updateInstall, updateState, type UpdateInfo, setAutohide, setTopbar, setTopbarMedia, setClockDate, setDockEdge, setHoverLift, setDividerWidth, setIcons, setLook, demo, monitorsList, setMonitorOrder, setDock, type MonitorInfo, requestState, setIndicator, setStartIcon, floatClose, floatOpen, floatPin, quitApp, setBrightnessLayout, setWidgetScale, setTopWidgetScale, restartApp, setBringKey, setBringToMain, setLayout, setTheme, useSettings, type FloatCfg, type LayoutCfg, type Settings as Cfg, type ThemeCfg, type WidgetId } from "../lib/ipc";
 import { WIDGET_INFO } from "../lib/widgets";
 import { CalendarTab } from "./CalendarTab";
 import { BatteryDevices } from "./BatteryDevices";
@@ -311,6 +311,13 @@ function TopbarTab({ s }: { s: Cfg }) {
         <Switch on={s.topbar} label="Üst bar" onChange={(v) => void setTopbar(v)} />
       </div>
       <TopbarSize scale={s.topbarScale} />
+      <div className="card static">
+        <div className="meta">
+          <b>Çalan müzik</b>
+          <span>Barın ortasında şu an çalanları gösterir: parçayı geç, duraklat, uygulamanın sesini kıs ya da kapat. Birden çok uygulama çalıyorsa aralarında seçebilirsin.</span>
+        </div>
+        <Switch on={s.topbarMedia} label="Çalan müzik" onChange={(v) => void setTopbarMedia(v)} />
+      </div>
       <h3 className="sub-h">Bardaki widget'lar</h3>
       <p className="note">Açık olanlar bar üzerinde soldan sağa bu sırayla durur. Tutamaçtan (⋮⋮) sürükleyip bırakarak sırayı değiştir. Kapattığın widget dock'a geri döner.</p>
       <div

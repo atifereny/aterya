@@ -2,7 +2,9 @@
 use crate::state::Hub;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Serialize;
+use std::collections::HashMap;
 use std::sync::{OnceLock, mpsc::{Sender, channel}};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use windows::{
     Foundation::TypedEventHandler,
@@ -204,6 +206,137 @@ pub fn start(app: AppHandle) {
     });
 }
 
+/// One app that is playing (or paused on) something, as the top bar shows it.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaSession {
+    /// The app's SourceAppUserModelId: what the commands below take.
+    pub id: String,
+    pub name: String,
+    pub title: String,
+    pub artist: String,
+    pub art_data_url: Option<String>,
+    pub playing: bool,
+    /// The app's own icon (data URL), empty until one was found.
+    pub icon: String,
+}
+
+/// "Spotify.exe" -> "Spotify"; "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify" -> "Spotify"; "chrome.exe" -> "Chrome".
+pub fn session_name(id: &str) -> String {
+    let base = id.rsplit('!').next().unwrap_or(id);
+    let base = base.strip_suffix(".exe").or_else(|| base.strip_suffix(".EXE")).unwrap_or(base);
+    let base = base.rsplit('.').next().unwrap_or(base);
+    let mut c = base.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
+/// Last read of a session: (title, artist, art, reads of the art that found none).
+type Seen = (String, String, Option<String>, u8);
+
+/// Reads every media session once a second: the top bar shows all of them and lets the user pick.
+pub fn start_sessions(app: AppHandle) {
+    std::thread::spawn(move || {
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let mut seen: HashMap<String, Seen> = HashMap::new();
+        let mut icons: HashMap<String, (String, Instant)> = HashMap::new();
+        let mut last: Option<Vec<MediaSession>> = None;
+        loop {
+            std::thread::sleep(Duration::from_millis(1000));
+            let Some(manager) = MANAGER.get() else { continue };
+            let Ok(list) = manager.GetSessions() else { continue };
+            let mut out: Vec<MediaSession> = Vec::new();
+            for s in list {
+                let Ok(id) = s.SourceAppUserModelId().map(|i| i.to_string()) else { continue };
+                let Ok(props) = s.TryGetMediaPropertiesAsync().and_then(|o| o.join()) else { continue };
+                let title = props.Title().map(|t| t.to_string()).unwrap_or_default();
+                if title.trim().is_empty() {
+                    continue;
+                }
+                let artist = props.Artist().map(|a| a.to_string()).unwrap_or_default();
+                let playing = s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()).map(is_playing).unwrap_or(false);
+                let old = seen.get(&id);
+                let same = old.is_some_and(|o| o.0 == title && o.1 == artist);
+                let tries = if same { old.map_or(0, |o| o.3) } else { 0 };
+                // A new track reads its picture; a track without one is retried a few times (it may arrive late).
+                let art = if !same || (old.is_some_and(|o| o.2.is_none()) && tries < 4) {
+                    props.Thumbnail().ok().and_then(|t| read_art(&t))
+                } else {
+                    old.and_then(|o| o.2.clone())
+                };
+                let tries = if art.is_none() { tries.saturating_add(1) } else { 0 };
+                seen.insert(id.clone(), (title.clone(), artist.clone(), art.clone(), tries));
+                let ic = icons.entry(id.clone()).or_insert_with(|| (String::new(), Instant::now() - Duration::from_secs(60)));
+                if ic.0.is_empty() && ic.1.elapsed() > Duration::from_secs(5) {
+                    ic.1 = Instant::now();
+                    ic.0 = crate::mixer::source_path(&id).map(|p| crate::apps::icons::icon_for(&p, None)).unwrap_or_default();
+                }
+                out.push(MediaSession { name: session_name(&id), icon: ic.0.clone(), id, title, artist, art_data_url: art, playing });
+            }
+            if last.as_ref() != Some(&out) {
+                log::info!("[media] sessions: {}", out.iter().map(|m| format!("{} ({}) -> audio {}", m.id, if m.playing { "playing" } else { "paused" }, crate::mixer::source_path(&m.id).unwrap_or_else(|| "none".into()))).collect::<Vec<_>>().join(" | "));
+                app.state::<Hub>().emit("media://sessions", out.clone());
+                last = Some(out);
+            }
+        }
+    });
+}
+
+fn find_session(id: &str) -> Result<Session, String> {
+    let manager = MANAGER.get().ok_or("media not ready")?;
+    let list = manager.GetSessions().map_err(|e| e.to_string())?;
+    for s in list {
+        if s.SourceAppUserModelId().is_ok_and(|i| i.to_string() == id) {
+            return Ok(s);
+        }
+    }
+    Err("session gone".into())
+}
+
+/// Previous, play/pause or next of one app's session.
+#[tauri::command]
+pub async fn media_session_control(id: String, action: String) -> Result<(), String> {
+    if !matches!(action.as_str(), "prev" | "toggle" | "next") {
+        return Err(format!("unknown media action: {action}"));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = find_session(&id)?;
+        match action.as_str() {
+            "prev" => s.TrySkipPreviousAsync(),
+            "toggle" => s.TryTogglePlayPauseAsync(),
+            _ => s.TrySkipNextAsync(),
+        }
+        .map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+pub struct AppVolume {
+    pub volume: u8,
+    pub muted: bool,
+}
+
+/// The volume of the app behind a session; None when its audio session cannot be found.
+#[tauri::command]
+pub async fn media_volume_get(id: String) -> Option<AppVolume> {
+    tauri::async_runtime::spawn_blocking(move || crate::mixer::source_volume(&id).map(|(volume, muted)| AppVolume { volume, muted }))
+        .await
+        .ok()
+        .flatten()
+}
+
+#[tauri::command]
+pub async fn media_volume_set(id: String, value: u8) -> bool {
+    tauri::async_runtime::spawn_blocking(move || crate::mixer::source_set(&id, Ok(value))).await.unwrap_or(false)
+}
+
+#[tauri::command]
+pub async fn media_mute_set(id: String, muted: bool) -> bool {
+    tauri::async_runtime::spawn_blocking(move || crate::mixer::source_set(&id, Err(muted))).await.unwrap_or(false)
+}
+
 /// Async so the WinRT call stays off the UI thread.
 #[tauri::command]
 pub async fn media_control(action: String) -> Result<(), String> {
@@ -272,6 +405,14 @@ mod tests {
         assert!(needs_art_reload(Some(&c), "t2", "a"));
         assert!(needs_art_reload(Some(&("t".into(), "a".into(), false)), "t", "a"));
         assert!(needs_art_reload(None, "t", "a"));
+    }
+
+    #[test]
+    fn session_names() {
+        assert_eq!(session_name("Spotify.exe"), "Spotify");
+        assert_eq!(session_name("chrome.exe"), "Chrome");
+        assert_eq!(session_name("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"), "Spotify");
+        assert_eq!(session_name("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"), "ZuneMusic");
     }
 
     #[test]

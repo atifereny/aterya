@@ -679,3 +679,36 @@ html[data-theme="light"] .mx.panel { background: rgba(255, 255, 255, var(--pn-a,
 .mx.glass.solid, .lp.glass.solid { background: rgba(32, 32, 34, 0.94); }
 html[data-theme="light"] .mx.glass, html[data-theme="light"] .lp.glass { background: rgba(255, 255, 255, var(--pn-a, 0.3)); border-color: rgba(0, 0, 0, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7); color: #15151a; }
 html[data-theme="light"] .mx.glass.solid, html[data-theme="light"] .lp.glass.solid { background: rgba(240, 240, 244, 0.96); }
+
+/* Now playing, in the middle of the bar. */
+.tb-media { position: absolute; left: 50%; top: 0; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: min(48vw, 600px); transition: opacity 260ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tb-media.off { opacity: 0; transform: translateX(-50%) translateY(-6px); pointer-events: none; }
+.tbm-pill { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 5px 0 4px; min-width: 0; border-radius: 11px; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); transition: background 220ms ease, box-shadow 220ms ease; }
+.tbm-pill:hover { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.tbm-art { width: 24px; height: 24px; flex: none; border-radius: 7px; object-fit: cover; background: linear-gradient(135deg, #e94e77, #f4a261); animation: tbm-fade 360ms ease; }
+.tbm-text { display: flex; flex-direction: column; min-width: 0; max-width: 210px; line-height: 1.15; animation: tbm-in 340ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tbm-title { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbm-artist { font-size: 10.5px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes tbm-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes tbm-fade { from { opacity: 0; transform: scale(0.88); } }
+.tbm-ctl { display: flex; align-items: center; gap: 1px; flex: none; }
+.tbm-btn { position: relative; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; transition: background 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease; }
+.tbm-btn:hover { background: rgba(255, 255, 255, 0.16); transform: scale(1.1); }
+.tbm-btn:active { transform: scale(0.9); }
+.tbm-btn.muted { opacity: 0.6; }
+.tbm-play span { position: absolute; display: grid; place-items: center; opacity: 0; transform: scale(0.6) rotate(-30deg); transition: opacity 180ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tbm-play span.on { opacity: 1; transform: none; }
+.tbm-vol { display: flex; align-items: center; flex: none; }
+.tbm-slide { width: 0; margin-left: 0; overflow: hidden; opacity: 0; transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1), margin-left 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease; }
+.tbm-vol:hover .tbm-slide, .tbm-vol:focus-within .tbm-slide { width: 84px; margin-left: 4px; margin-right: 6px; opacity: 1; }
+.tbm-slide input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 84px; height: 4px; margin: 11px 0; border-radius: 2px; outline: none; cursor: pointer; background: linear-gradient(to right, #fff var(--p, 0%), rgba(255, 255, 255, 0.22) var(--p, 0%)); }
+.tbm-slide input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); transition: transform 140ms ease; }
+.tbm-slide input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.25); }
+.tbm-chips { display: flex; align-items: center; gap: 5px; padding: 0 2px; }
+.tbm-chip { position: relative; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: inherit; font: 700 11px "Segoe UI", sans-serif; display: grid; place-items: center; cursor: pointer; opacity: 0.6; transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, box-shadow 200ms ease; }
+.tbm-chip img { width: 16px; height: 16px; }
+.tbm-chip:hover { opacity: 1; transform: scale(1.14); }
+.tbm-chip.on { opacity: 1; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75); }
+.tbm-chip i { position: absolute; right: -1px; bottom: -1px; width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 1.5px rgba(22, 22, 26, 0.9); transform: scale(0); transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tbm-chip.live i { transform: scale(1); }
+@media (prefers-reduced-motion: reduce) { .tbm-text, .tbm-art { animation: none; } }

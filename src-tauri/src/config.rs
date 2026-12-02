@@ -208,6 +208,8 @@ pub struct Config {
     pub panel_opacity: Option<f64>,
     /// Size of the top bar (0.8..=1.6); missing means 1.
     pub topbar_scale: Option<f64>,
+    /// The now-playing section in the middle of the top bar; missing means on.
+    pub topbar_media: Option<bool>,
     /// App icons lift and grow under the pointer; missing means on.
     pub hover_lift: Option<bool>,
     /// The clock widget shows the date next to the time; missing means yes.
