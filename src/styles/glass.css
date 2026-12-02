@@ -661,3 +661,13 @@ html[data-theme="light"] .mx.panel { background: rgba(255, 255, 255, var(--pn-a,
 .tb-scaled .calw .cal-line { font-size: 14.5px; }
 .tb-scaled .calw .cal-badge b { font-size: 20px; }
 .tb-scaled .calw .cal-badge em { font-size: 11px; }
+
+/* The bar's flyouts open downwards: the hidden-icons arrow points down while closed and up while open. */
+.tb-scaled .tray-chevron svg { transform: rotate(180deg); }
+.tb-scaled .tray-chevron.open svg { transform: none; }
+.tb-scaled .tray-chevron:not(.open):hover svg { transform: rotate(180deg) translateY(-1px); }
+/* Hidden icons, sound, network and Bluetooth are drawn larger on the bar. */
+.tb-scaled .tray, .tb-scaled .system, .tb-scaled .btw { zoom: 1.32; }
+.tb-scaled .tray-chevron svg { width: 16px; height: 16px; }
+.tb-scaled .btw { zoom: 1.7; }
+.tb-scaled .btw .bt-dev { font-size: 9px; }

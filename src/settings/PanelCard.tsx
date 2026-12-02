@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { setPanelOpacity } from "../lib/ipc";
+import { setPanelOpacity, setTopbarScale } from "../lib/ipc";
 import { PanelView, SAMPLE } from "../panel/PanelPopup";
 
 /** The top bar clock's panel as it looks, with its transparency and a replay of the opening animation. */
@@ -45,6 +45,45 @@ export function PanelCard({ opacity }: { opacity: number }) {
         <div className={shown ? "mx panel in pn-preview" : "mx panel pn-preview"}>
           <PanelView s={SAMPLE.s} top={SAMPLE.top} now={new Date()} live={false} />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** How big the top bar is: its height and everything on it. */
+export function TopbarSize({ scale }: { scale: number }) {
+  const [v, setV] = useState(Math.round(scale * 100));
+  const drag = useRef({ busy: 0, sent: 0, timer: 0, last: 0 });
+  useEffect(() => {
+    if (Date.now() - drag.current.busy > 400) setV(Math.round(scale * 100));
+  }, [scale]);
+  const slide = (n: number) => {
+    const d = drag.current;
+    setV(n);
+    d.busy = Date.now();
+    d.last = n;
+    if (d.timer) return;
+    d.timer = window.setTimeout(() => {
+      d.timer = 0;
+      void setTopbarScale(d.last / 100);
+    }, Math.max(0, 120 - (Date.now() - d.sent))); // the window and its reserved strip change size, so not too often
+    d.sent = Date.now();
+  };
+  return (
+    <div className="card static">
+      <div className="meta">
+        <b>Üst bar boyutu</b>
+        <span>Barın yüksekliği ve üzerindeki her şey birlikte büyür ya da küçülür.</span>
+        <div className="slider">
+          <label htmlFor="tb-size">Boyut</label>
+          <input id="tb-size" type="range" min={80} max={160} step={5} value={v} onChange={(e) => slide(Number(e.target.value))} />
+          <span>{v}%</span>
+        </div>
+        {v !== 100 && (
+          <button className="keybtn" onClick={() => slide(100)}>
+            Sıfırla
+          </button>
+        )}
       </div>
     </div>
   );

@@ -204,6 +204,8 @@ pub struct Config {
     pub topbar: bool,
     /// Tint strength of the top bar's panel, 0.0..=1.0; missing means 0.3.
     pub panel_opacity: Option<f64>,
+    /// Size of the top bar (0.8..=1.6); missing means 1.
+    pub topbar_scale: Option<f64>,
     /// App icons lift and grow under the pointer; missing means on.
     pub hover_lift: Option<bool>,
     /// The clock widget shows the date next to the time; missing means yes.

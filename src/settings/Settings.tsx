@@ -6,7 +6,7 @@ import { autostartGet, autostartSet, backupExport, backupImport, setAutoUpdate, 
 import { WIDGET_INFO } from "../lib/widgets";
 import { CalendarTab } from "./CalendarTab";
 import { BatteryDevices } from "./BatteryDevices";
-import { PanelCard } from "./PanelCard";
+import { PanelCard, TopbarSize } from "./PanelCard";
 import { Zoom } from "../lib/Zoom";
 import "./settings.css";
 
@@ -467,6 +467,7 @@ function DockTab({ s }: { s: Cfg }) {
         </div>
         <Switch on={s.topbar} label="Üst bar" onChange={(v) => void setTopbar(v)} />
       </div>
+      <TopbarSize scale={s.topbarScale} />
       <PanelCard opacity={s.panelOpacity} />
       <div className="card static">
         <div className="meta">

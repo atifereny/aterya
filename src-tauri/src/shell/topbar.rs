@@ -1,6 +1,6 @@
 //! The top bar: a second, thin AppBar along the top of the dock's screen. Maximized windows start below it.
 //! Off by default (`Config::topbar`); never built while the dock itself sits on the top edge.
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -19,6 +19,13 @@ const LABEL: &str = "topbar";
 static HWND_BAR: AtomicIsize = AtomicIsize::new(0);
 static PLACED: Mutex<Option<(RECT, u32)>> = Mutex::new(None);
 static PLACING: AtomicBool = AtomicBool::new(false);
+/// The bar's size factor (f32 bits): the page is zoomed by it and the window is that much taller.
+static SCALE: AtomicU32 = AtomicU32::new(0x3f80_0000); // 1.0
+
+/// The bar page's zoom.
+pub fn zoom() -> f64 {
+    f32::from_bits(SCALE.load(Ordering::Relaxed)) as f64
+}
 
 /// The bar window, or null while there is none.
 pub fn hwnd() -> HWND {
@@ -35,7 +42,7 @@ fn place(hwnd: HWND) {
         return; // SETPOS / SetWindowPos can re-enter through the subclass
     }
     let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
-    let height = (BAR_CSS * dpi as f64 / 96.0).round() as i32;
+    let height = (BAR_CSS * zoom() * dpi as f64 / 96.0).round() as i32;
     let want = super::appbar::query_top(hwnd, super::primary_monitor(), height);
     let mut last = PLACED.lock().unwrap_or_else(|e| e.into_inner());
     if super::needs_place(*last, want, dpi) {
@@ -82,6 +89,9 @@ fn build(app: &AppHandle) -> Result<(), String> {
     w.run_on_main_thread(move || {
         crate::nocaption::apply(h);
         let hwnd = HWND(h as *mut _);
+        if let Some(w) = APP_FOR_ZOOM.get().and_then(|a| a.get_webview_window(LABEL)) {
+            let _ = w.set_zoom(zoom());
+        }
         unsafe {
             let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize);
@@ -106,9 +116,29 @@ fn remove(app: &AppHandle) {
     }
 }
 
+static APP_FOR_ZOOM: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
+
+/// The size setting changed: zoom the page and make the window (and its reservation) that much taller.
+pub fn apply_scale(app: &AppHandle) {
+    let cfg = crate::config::Config::load(&crate::config::config_path());
+    SCALE.store((crate::settings::topbar_scale(&cfg) as f32).to_bits(), Ordering::Relaxed);
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(w) = a.get_webview_window(LABEL) {
+            let _ = w.set_zoom(zoom());
+            if let Ok(h) = w.hwnd() {
+                *PLACED.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                place(h);
+            }
+        }
+    });
+}
+
 /// Builds or removes the bar to match the config. Not from the setup closure (building windows there deadlocks).
 pub fn apply(app: &AppHandle) {
+    let _ = APP_FOR_ZOOM.set(app.clone());
     let cfg = crate::config::Config::load(&crate::config::config_path());
+    SCALE.store((crate::settings::topbar_scale(&cfg) as f32).to_bits(), Ordering::Relaxed);
     if wanted(&cfg) {
         if let Err(e) = build(app) {
             log::warn!("[topbar] could not build: {e}");

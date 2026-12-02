@@ -175,7 +175,7 @@ pub(crate) fn dock_k() -> f64 {
 
 /// Same for the bar popups open from (the top bar's page is never zoomed).
 pub(crate) fn anchor_k() -> f64 {
-    if anchor_top() { unsafe { GetDpiForWindow(topbar::hwnd()) }.max(96) as f64 / 96.0 } else { dock_k() }
+    if anchor_top() { unsafe { GetDpiForWindow(topbar::hwnd()) }.max(96) as f64 / 96.0 * topbar::zoom() } else { dock_k() }
 }
 
 fn main_window(app: &tauri::AppHandle) -> tauri::Result<WebviewWindow> {
