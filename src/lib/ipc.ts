@@ -59,6 +59,7 @@ export const EVENTS = {
   battery: "battery://changed",
   btOpen: "bt://open",
   calOpen: "cal://open",
+  panelOpen: "panel://open",
   system: "system://changed",
   visibility: "dock://visibility",
   trayFlyout: "tray://flyout", // payload: boolean, overflow flyout open
@@ -214,6 +215,8 @@ export const calEventUpdate = (id: string, title: string, start: number, end: nu
   invoke<void>("cal_event_update", { id, title, start, end, allDay, color });
 export const calEventDelete = (id: string) => invoke<void>("cal_event_delete", { id });
 export const calToggle = (iconCx: number) => invoke<void>("cal_toggle", { iconCx });
+export const panelToggle = (iconCx: number) => invoke<void>("panel_toggle", { iconCx });
+export const panelFit = (height: number) => invoke<void>("panel_fit", { height });
 export const calFit = (height: number) => invoke<void>("cal_fit", { height });
 
 export type WidgetId = "apps" | "nowplaying" | "weather" | "claude" | "batteries" | "tray" | "system" | "clock" | "screentime" | "topcpu" | "topram" | "brightness" | "notifications" | "showdesktop" | "batteryring" | "cpuring" | "gpuring" | "memory" | "storage" | "netspeed" | "keyboardlang" | "microphone" | "recyclebin" | "stickynotes" | "clipboard" | "bluetooth" | "calendar";

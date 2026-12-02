@@ -11,6 +11,7 @@ it("event names match the backend contract", () => {
     "battery://changed",
     "bt://open",
     "cal://open",
+    "panel://open",
     "system://changed",
     "dock://visibility",
     "tray://flyout",

@@ -579,3 +579,22 @@ html:has(.topbar), html:has(.topbar) body, html:has(.topbar) #root { background:
 .tb-clock { cursor: pointer; white-space: nowrap; }
 .tb-scaled { zoom: 0.55; display: flex; align-items: center; }
 .tb-scaled .tile { margin: 0; }
+
+/* The top bar clock's panel. */
+html:has(.panel), html:has(.panel) body, html:has(.panel) #root { background: transparent; }
+.mx.panel { transform-origin: 50% 0%; }
+.pn-box { display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+.pn-head { display: flex; flex-direction: column; padding: 2px 2px 6px; }
+.pn-time { font-size: 30px; font-weight: 600; line-height: 1.1; }
+.pn-date { text-transform: capitalize; opacity: 0.8; }
+.pn-bar-h { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.pn-bar-h span { opacity: 0.75; }
+.pn-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.pn-track i { display: block; height: 100%; border-radius: 3px; transition: width 400ms; }
+.pn-net { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.pn-h { font-size: 11px; opacity: 0.55; margin-top: 2px; }
+.pn-row { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; color: inherit; font: inherit; padding: 4px 6px; border-radius: 8px; cursor: pointer; text-align: left; }
+.pn-row:hover { background: rgba(255, 255, 255, 0.1); }
+.pn-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-row b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.pn-notif { align-self: stretch; }
