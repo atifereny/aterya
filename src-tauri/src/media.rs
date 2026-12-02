@@ -221,6 +221,55 @@ pub struct MediaSession {
     pub icon: String,
 }
 
+/// Full path of a running process by exe name ("Spotify.exe").
+fn running_exe(name: &str) -> Option<String> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut found = None;
+        let mut ok = Process32FirstW(snap, &mut e).is_ok();
+        while ok {
+            let n = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
+            if String::from_utf16_lossy(&e.szExeFile[..n]).eq_ignore_ascii_case(name) {
+                if let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, e.th32ProcessID) {
+                    let mut buf = [0u16; 520];
+                    let mut len = buf.len() as u32;
+                    if QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, windows::core::PWSTR(buf.as_mut_ptr()), &mut len).is_ok() {
+                        found = Some(String::from_utf16_lossy(&buf[..len as usize]));
+                    }
+                    let _ = CloseHandle(h);
+                }
+                if found.is_some() {
+                    break;
+                }
+            }
+            ok = Process32NextW(snap, &mut e).is_ok();
+        }
+        let _ = CloseHandle(snap);
+        found
+    }
+}
+
+/// The app's own icon: from its Start menu entry (an AppUserModelId), the exe it runs, or its audio session.
+fn app_icon(id: &str) -> String {
+    use crate::apps::icons::icon_for;
+    let mut icon = String::new();
+    if id.to_lowercase().ends_with(".exe") {
+        if let Some(p) = running_exe(id).or_else(|| crate::mixer::source_path(id)) {
+            icon = icon_for(&p, None);
+        }
+    } else {
+        icon = icon_for(&format!("aumid:{id}"), None);
+        if icon.is_empty() {
+            icon = crate::mixer::source_path(id).map(|p| icon_for(&p, None)).unwrap_or_default();
+        }
+    }
+    icon
+}
+
 /// "Spotify.exe" -> "Spotify"; "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify" -> "Spotify"; "chrome.exe" -> "Chrome".
 pub fn session_name(id: &str) -> String {
     let base = id.rsplit('!').next().unwrap_or(id);
@@ -270,7 +319,7 @@ pub fn start_sessions(app: AppHandle) {
                 let ic = icons.entry(id.clone()).or_insert_with(|| (String::new(), Instant::now() - Duration::from_secs(60)));
                 if ic.0.is_empty() && ic.1.elapsed() > Duration::from_secs(5) {
                     ic.1 = Instant::now();
-                    ic.0 = crate::mixer::source_path(&id).map(|p| crate::apps::icons::icon_for(&p, None)).unwrap_or_default();
+                    ic.0 = app_icon(&id);
                 }
                 out.push(MediaSession { name: session_name(&id), icon: ic.0.clone(), id, title, artist, art_data_url: art, playing });
             }
