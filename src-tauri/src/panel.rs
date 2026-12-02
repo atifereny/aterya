@@ -3,7 +3,7 @@
 use crate::popup::Popup;
 use tauri::AppHandle;
 
-static POPUP: Popup = Popup::new("panel", 360, "panel://open");
+static POPUP: Popup = Popup::new("panel", 360, "panel://open").glass();
 
 pub fn warm(app: &AppHandle) {
     POPUP.warm(app);

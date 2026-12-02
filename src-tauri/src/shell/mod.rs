@@ -111,6 +111,12 @@ pub(crate) fn popup_vertical() -> bool {
     matches!(anchor_edge(), Edge::Left | Edge::Right)
 }
 
+/// Whether DWM blur is live (popups paint a solid page when it is not).
+#[tauri::command]
+pub fn glass_blur() -> bool {
+    glass::blur_active()
+}
+
 /// A bar page tells which bar the pointer is on, so popups open from the right one.
 #[tauri::command]
 pub fn set_anchor(top: bool) {

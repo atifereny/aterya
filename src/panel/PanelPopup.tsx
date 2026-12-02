@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { EVENTS, openNotifications, openTaskManager, panelFit, sensorsGet, topGet, useEvent, type Sensors, type Top } from "../lib/ipc";
+import { EVENTS, glassBlur, openNotifications, openTaskManager, panelFit, sensorsGet, topGet, useEvent, useSettings, type Sensors, type Top } from "../lib/ipc";
+import { applyLook } from "../lib/look";
 
 const EMPTY: Sensors = { cpu: {}, gpu: {}, ram: { used: 0, total: 0 }, down: 0, up: 0, disks: [], hwinfo: false };
 const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`;
@@ -27,6 +28,19 @@ export function PanelPopup() {
   const [top, setTop] = useState<Top>({ cpu: [], ram: [] });
   const [now, setNow] = useState(() => new Date());
   const box = useRef<HTMLDivElement>(null);
+  const settings = useSettings();
+  const blur = useEvent<boolean | null>(EVENTS.glass, null);
+  const [blurNow, setBlurNow] = useState(true);
+  useEffect(() => {
+    void glassBlur().then(setBlurNow);
+  }, []);
+  const solid = !(blur ?? blurNow);
+  useEffect(() => {
+    if (!settings) return;
+    document.documentElement.dataset.theme = settings.theme.preset;
+    document.documentElement.style.setProperty("--fill", String(settings.theme.opacity));
+    applyLook(settings);
+  }, [settings]);
   useEffect(() => {
     if (!open) return;
     const load = () => {
@@ -49,7 +63,7 @@ export function PanelPopup() {
   const temp = (t?: number | null) => (t != null ? ` · ${Math.round(t)}°` : "");
   const pct = (l?: number | null) => (l != null ? `${Math.round(l)}%` : "—");
   return (
-    <div className={open ? "mx panel in" : "mx panel"}>
+    <div className={`mx panel${open ? " in" : ""}${solid ? " solid" : ""}`}>
       <div ref={box} className="pn-box">
         <div className="pn-head">
           <b className="pn-time">{now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</b>

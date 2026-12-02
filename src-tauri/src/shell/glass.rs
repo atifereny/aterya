@@ -2,6 +2,7 @@
 //! brush (the same DWM blur Windows acrylic uses) and clipped by an anti-aliased rounded-rect
 //! geometry. A slightly larger window region keeps clicks outside the pill going to windows below.
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use windows::core::{w, Interface, PCWSTR};
 use windows::System::DispatcherQueueController;
@@ -16,7 +17,7 @@ use windows::Win32::System::WinRT::{CreateDispatcherQueueController, DispatcherQ
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_STYLE, MA_NOACTIVATE, STYLESTRUCT,
+    GetClientRect, GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_STYLE, MA_NOACTIVATE, STYLESTRUCT, WM_SIZE,
     SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WINDOW_STYLE, WM_ENDSESSION, WM_MOUSEACTIVATE,
     WM_NCACTIVATE, WM_SETTINGCHANGE, WM_STYLECHANGING, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
     WS_SYSMENU,
@@ -86,7 +87,7 @@ fn transparency_enabled() -> bool {
 
 /// Composition objects; they live on the window's (main) thread.
 struct Backdrop {
-    _queue: DispatcherQueueController,
+    _queue: Option<DispatcherQueueController>,
     _target: DesktopWindowTarget,
     visual: SpriteVisual,
     shape: CompositionRoundedRectangleGeometry,
@@ -96,13 +97,14 @@ thread_local! {
     static BACKDROP: RefCell<Option<Backdrop>> = const { RefCell::new(None) };
 }
 
-fn create_backdrop(hwnd: HWND) -> windows::core::Result<Backdrop> {
+/// `own_queue`: make the thread's dispatcher queue (the dock does; popups share the one it made on the main thread).
+fn create_backdrop(hwnd: HWND, own_queue: bool) -> windows::core::Result<Backdrop> {
     let opts = DispatcherQueueOptions {
         dwSize: size_of::<DispatcherQueueOptions>() as u32,
         threadType: DQTYPE_THREAD_CURRENT,
         apartmentType: DQTAT_COM_NONE,
     };
-    let queue = unsafe { CreateDispatcherQueueController(opts)? }; // Compositor needs one on this thread
+    let queue = if own_queue { Some(unsafe { CreateDispatcherQueueController(opts)? }) } else { None }; // Compositor needs one on this thread
     let compositor = Compositor::new()?;
     // Not topmost: the visual sits under the WebView2 child, so the CSS pill paints over the blur.
     let target = unsafe { compositor.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(hwnd, false)? };
@@ -137,13 +139,70 @@ pub fn apply(hwnd: HWND, on_blur: fn(bool)) {
         let on = BOOL(1);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &on as *const _ as _, 4);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, &on as *const _ as _, 4);
-        match create_backdrop(hwnd) {
+        match create_backdrop(hwnd, true) {
             Ok(b) => BACKDROP.set(Some(b)),
             Err(e) => log::warn!("[glass] no composition backdrop ({e}); solid pill"),
         }
         set_blur(hwnd);
         // Nothing visible (or clickable) until the frontend reports the pill bounds.
         SetWindowRgn(hwnd, Some(CreateRectRgn(0, 0, 0, 0)), true);
+    }
+}
+
+thread_local! {
+    /// Popup windows with the dock's glass behind their page, by window handle.
+    static POPUPS: RefCell<HashMap<isize, Backdrop>> = RefCell::new(HashMap::new());
+}
+
+/// Sizes a popup's blur to its window. `radius` is the corner radius in CSS px.
+fn fit_popup(hwnd: HWND, radius: f32) {
+    let mut rc = windows::Win32::Foundation::RECT::default();
+    if unsafe { GetClientRect(hwnd, &mut rc) }.is_err() {
+        return;
+    }
+    let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
+    let rad = phys(radius as f64, dpi) as f32;
+    let size = Vector2 { X: (rc.right - rc.left) as f32, Y: (rc.bottom - rc.top) as f32 };
+    POPUPS.with_borrow(|m| {
+        if let Some(b) = m.get(&(hwnd.0 as isize)) {
+            let _ = b.visual.SetSize(size);
+            let _ = b.shape.SetSize(size);
+            let _ = b.shape.SetCornerRadius(Vector2 { X: rad, Y: rad });
+        }
+    });
+}
+
+/// Keeps a popup's blur the size of its window. `radius` (reference data) is the corner radius in CSS px, as f32 bits.
+unsafe extern "system" fn popup_subclass(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _: usize, radius: usize) -> LRESULT {
+    let r = unsafe { DefSubclassProc(hwnd, msg, wp, lp) };
+    if msg == WM_SIZE {
+        fit_popup(hwnd, f32::from_bits(radius as u32));
+    }
+    r
+}
+
+/// Puts the dock's blurred glass behind a popup's page (the page paints its tint and border over it). `fill` is the
+/// theme's opacity (0 = clear), `radius_css` the page's corner radius. Returns whether the blur is on. Main thread only.
+pub fn apply_popup(hwnd: HWND, fill: f32, radius_css: f64) -> bool {
+    unsafe {
+        let on = BOOL(1);
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &on as *const _ as _, 4);
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, &on as *const _ as _, 4);
+        match create_backdrop(hwnd, false) {
+            Ok(b) => {
+                let _ = b.visual.SetOpacity(1.0); // popups show the full blur; the page's own tint follows the theme
+                let _ = b.visual.SetIsVisible(transparency_enabled() && fill >= 0.01);
+                POPUPS.with_borrow_mut(|m| m.insert(hwnd.0 as isize, b));
+                let _ = SetWindowSubclass(hwnd, Some(popup_subclass), 2, (radius_css as f32).to_bits() as usize);
+                fit_popup(hwnd, radius_css as f32); // the window may already have its size
+                log::info!("[glass] popup backdrop on (fill {fill}, blur {})", transparency_enabled());
+                true
+            }
+            Err(e) => {
+                log::warn!("[glass] no popup backdrop ({e})");
+                false
+            }
+        }
     }
 }
 

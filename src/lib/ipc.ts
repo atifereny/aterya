@@ -272,6 +272,7 @@ export const setIcons = (size: number, gap: number) => invoke<void>("set_icons",
 export const setDividerWidth = (value: number) => invoke<void>("set_divider_width", { value });
 export const setHoverLift = (on: boolean) => invoke<void>("set_hover_lift", { on });
 export const setAutohide = (on: boolean) => invoke<void>("set_autohide", { on });
+export const glassBlur = () => invoke<boolean>("glass_blur");
 export const setAnchor = (top: boolean) => invoke<void>("set_anchor", { top });
 export const setTopbar = (on: boolean) => invoke<void>("set_topbar", { on });
 export type MonitorInfo = { device: string; id: string; x: number; y: number; width: number; height: number; primary: boolean; num: number };

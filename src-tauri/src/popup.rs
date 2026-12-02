@@ -24,6 +24,8 @@ pub struct Popup {
     icon: AtomicI32,
     /// A blur closes the popup before the click that caused it arrives: a close just now makes that click the closing one.
     closed_at: Mutex<Option<Instant>>,
+    /// Blurred glass behind the page, like the dock.
+    glass: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -31,7 +33,13 @@ struct Open(bool);
 
 impl Popup {
     pub const fn new(label: &'static str, width_css: i32, open_event: &'static str) -> Self {
-        Self { label, width_css, open_event, open: AtomicBool::new(false), last_h: AtomicI32::new(0), icon: AtomicI32::new(0), closed_at: Mutex::new(None) }
+        Self { label, width_css, open_event, open: AtomicBool::new(false), last_h: AtomicI32::new(0), icon: AtomicI32::new(0), closed_at: Mutex::new(None), glass: false }
+    }
+
+    /// This popup gets the dock's glass behind its page.
+    pub const fn glass(mut self) -> Self {
+        self.glass = true;
+        self
     }
 
     pub fn ensure(&'static self, app: &AppHandle) -> Result<WebviewWindow, String> {
@@ -52,7 +60,15 @@ impl Popup {
             .build()
             .map_err(|e| e.to_string())?;
         let h = w.hwnd().map_err(|e| e.to_string())?.0 as isize;
-        w.run_on_main_thread(move || crate::nocaption::apply(h)).map_err(|e| e.to_string())?;
+        let glass = self.glass;
+        w.run_on_main_thread(move || {
+            crate::nocaption::apply(h);
+            if glass {
+                let fill = crate::settings::current().map_or(0.3, |c| c.theme.opacity as f32);
+                crate::shell::glass::apply_popup(windows::Win32::Foundation::HWND(h as *mut _), fill, 18.0);
+            }
+        })
+        .map_err(|e| e.to_string())?;
         let app2 = app.clone();
         w.on_window_event(move |e| {
             if matches!(e, WindowEvent::Focused(false)) {
