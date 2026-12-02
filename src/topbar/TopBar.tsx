@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { EVENTS, openNotifications, requestState, useEvent, type AppEntry } from "../lib/ipc";
+import { useEffect, useRef, useState } from "react";
+import { EVENTS, batteryGet, openNotifications, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
 import { formatClock } from "../lib/clock";
 import { useSensors } from "../widgets/Rings";
 import { useNow } from "../widgets/Clock";
@@ -18,41 +18,71 @@ function Mini({ pct, color }: { pct: number; color: string }) {
   );
 }
 
-/** Right side: network speed, CPU and GPU (temperature, load ring), RAM ring, clock. */
-function Stats() {
-  const s = useSensors();
-  const now = useNow();
-  const { time, date } = formatClock(now);
-  const ram = s.ram.total > 0 ? (s.ram.used / s.ram.total) * 100 : 0;
-  const chip = (name: string, c: { load?: number | null; temp?: number | null }) => (
+function Chip({ name, c }: { name: string; c: { load?: number | null; temp?: number | null } }) {
+  return (
     <span className="tb-stat" title={`${name} ${c.load != null ? Math.round(c.load) + "%" : ""}`}>
       <em>{name}</em>
       {c.temp != null && <b style={{ color: hot(c.temp) }}>{Math.round(c.temp)}°</b>}
       <Mini pct={c.load ?? 0} color="#7aa2ff" />
     </span>
   );
+}
+
+function BatteryStat() {
+  const [b, setB] = useState<Battery | null>(null);
+  useEffect(() => {
+    const load = () => void batteryGet().then(setB);
+    load();
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, []);
+  if (!b) return null;
   return (
-    <div className="tb-right">
+    <span className="tb-stat" title={`Pil %${b.percent}${b.charging ? " (şarj oluyor)" : ""}`}>
+      <em>{b.charging ? "⚡" : "PİL"}</em>
+      <b>{b.percent}%</b>
+    </span>
+  );
+}
+
+/** One widget of the top bar. Ids come from the layout's `top` list (the backend only lets `TOP_WIDGETS` through). */
+function Item({ id }: { id: WidgetId }) {
+  const s = useSensors();
+  const now = useNow();
+  if (id === "netspeed")
+    return (
       <span className="tb-net" title="İnternet hızı">
         <span>↓ {speed(s.down ?? 0)}</span>
         <span>↑ {speed(s.up ?? 0)}</span>
       </span>
-      {chip("CPU", s.cpu)}
-      {chip("GPU", s.gpu)}
+    );
+  if (id === "cpuring") return <Chip name="CPU" c={s.cpu} />;
+  if (id === "gpuring") return <Chip name="GPU" c={s.gpu} />;
+  if (id === "memory") {
+    const ram = s.ram.total > 0 ? (s.ram.used / s.ram.total) * 100 : 0;
+    return (
       <span className="tb-stat" title={`RAM ${(s.ram.used / 1024 ** 3).toFixed(1)} / ${(s.ram.total / 1024 ** 3).toFixed(0)} GB`}>
         <em>RAM</em>
         <Mini pct={ram} color="#34d399" />
       </span>
+    );
+  }
+  if (id === "batteryring") return <BatteryStat />;
+  if (id === "clock") {
+    const { time, date } = formatClock(now);
+    return (
       <span className="tb-clock" onClick={() => void openNotifications()}>
         {date} {time}
       </span>
-    </div>
-  );
+    );
+  }
+  return null;
 }
 
 /** The top bar window. Left: icon and name of the app in front (the last one stays while none is, e.g. on the desktop). */
 export function TopBar() {
   const apps = useEvent<AppEntry[]>(EVENTS.apps, []);
+  const settings = useSettings();
   const last = useRef<AppEntry | null>(null);
   const front = apps.find((a) => a.focused);
   if (front) last.current = front;
@@ -69,7 +99,11 @@ export function TopBar() {
           <b>{a.name}</b>
         </div>
       )}
-      <Stats />
+      <div className="tb-right">
+        {(settings?.layout.top ?? []).map((id) => (
+          <Item key={id} id={id} />
+        ))}
+      </div>
     </div>
   );
 }

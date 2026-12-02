@@ -222,6 +222,8 @@ export interface LayoutCfg {
   hidden: WidgetId[];
   /** Widgets followed by a divider line on the dock. */
   dividers: WidgetId[];
+  /** Widgets on the top bar instead of the dock (while the top bar is on). */
+  top: WidgetId[];
 }
 export interface ThemeCfg {
   preset: "glass" | "dark" | "light";

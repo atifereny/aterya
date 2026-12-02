@@ -46,11 +46,18 @@ pub struct LayoutCfg {
     pub hidden: Vec<String>,
     /// Widgets followed by a divider line on the dock (the user places them; none by default).
     pub dividers: Vec<String>,
+    /// Widgets shown on the top bar instead of the dock (only while the top bar is on; ids from `TOP_WIDGETS`).
+    pub top: Vec<String>,
 }
+
+/// Widgets the top bar can show, in the order the settings offer them.
+pub const TOP_WIDGETS: [&str; 6] = ["netspeed", "cpuring", "gpuring", "memory", "batteryring", "clock"];
+/// What the top bar shows when it is switched on for the first time.
+pub const TOP_DEFAULT: [&str; 5] = ["netspeed", "cpuring", "gpuring", "memory", "clock"];
 
 impl Default for LayoutCfg {
     fn default() -> Self {
-        Self { order: WIDGETS.iter().map(|s| s.to_string()).collect(), hidden: vec![], dividers: vec![] }
+        Self { order: WIDGETS.iter().map(|s| s.to_string()).collect(), hidden: vec![], dividers: vec![], top: vec![] }
     }
 }
 
@@ -75,6 +82,8 @@ impl LayoutCfg {
         self.hidden.dedup();
         self.dividers.retain(|w| WIDGETS.contains(&w.as_str()));
         self.dividers.dedup();
+        let mut seen_top: Vec<String> = Vec::new();
+        self.top.retain(|w| TOP_WIDGETS.contains(&w.as_str()) && !seen_top.contains(w) && { seen_top.push(w.clone()); true });
         self
     }
 }
@@ -262,8 +271,9 @@ mod layout_tests {
     use super::*;
     #[test]
     fn layout_sanitized() {
-        let l = LayoutCfg { order: vec!["clock".into(), "bogus".into(), "clock".into(), "weather".into()], hidden: vec!["x".into(), "tray".into()], dividers: vec!["clock".into(), "nope".into()] }.sanitized();
+        let l = LayoutCfg { order: vec!["clock".into(), "bogus".into(), "clock".into(), "weather".into()], hidden: vec!["x".into(), "tray".into()], dividers: vec!["clock".into(), "nope".into()], top: vec!["clock".into(), "tray".into(), "clock".into()] }.sanitized();
         assert_eq!(l.dividers, ["clock"]);
+        assert_eq!(l.top, ["clock"], "unknown, unsupported and duplicate ids are dropped");
         assert_eq!(l.order[..3], ["apps", "clock", "weather"]);
         assert_eq!(l.order.len(), WIDGETS.len());
         assert!(l.hidden.contains(&"tray".to_string()) && !l.hidden.contains(&"x".to_string()));

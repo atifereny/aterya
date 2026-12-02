@@ -33,7 +33,7 @@ export default function App() {
   const [availablePx, setAvailable] = useState(600);
   const settings = useSettings();
   const side = settings?.dockEdge === "left" || settings?.dockEdge === "right";
-  const shown = (settings?.layout.order ?? []).filter((id) => !settings!.layout.hidden.includes(id) && !settings!.floating.some((f) => f.id === id) && (!side || sideOk(id)));
+  const shown = (settings?.layout.order ?? []).filter((id) => !settings!.layout.hidden.includes(id) && !settings!.floating.some((f) => f.id === id) && !(settings!.topbar && settings!.layout.top.includes(id)) && (!side || sideOk(id)));
   useEffect(() => {
     const el = pill.current!;
     const report = () => {

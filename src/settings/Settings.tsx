@@ -160,10 +160,11 @@ function DividerWidth({ value }: { value: number }) {
   );
 }
 
-function Order({ layout, floating, layout_scales, dividerWidth }: { layout: LayoutCfg; floating: FloatCfg[]; layout_scales: Cfg["scales"]; dividerWidth: number }) {
+function Order({ layout, topbar, floating, layout_scales, dividerWidth }: { layout: LayoutCfg; topbar: boolean; floating: FloatCfg[]; layout_scales: Cfg["scales"]; dividerWidth: number }) {
   const [drag, setDrag] = useState<WidgetId | null>(null);
   const [live, setLive] = useState<WidgetId[] | null>(null);
-  const shown = layout.order.filter((id) => !layout.hidden.includes(id) && !floating.some((f) => f.id === id));
+  const onTop = (id: WidgetId) => topbar && layout.top.includes(id);
+  const shown = layout.order.filter((id) => !layout.hidden.includes(id) && !floating.some((f) => f.id === id) && !onTop(id));
   const order = live ?? shown;
   const over = (x: number, y: number) =>
     (document.elementFromPoint(x, y)?.closest("[data-wid]") as HTMLElement | null)?.dataset.wid as WidgetId | undefined;
@@ -172,7 +173,7 @@ function Order({ layout, floating, layout_scales, dividerWidth }: { layout: Layo
       // Hidden widgets keep their slots; the shown ones fill the rest in the new order.
       const q = [...live];
       // Floating widgets are not in the dock either, so they keep their slots too.
-      const fixed = (id: WidgetId) => layout.hidden.includes(id) || floating.some((f) => f.id === id);
+      const fixed = (id: WidgetId) => layout.hidden.includes(id) || floating.some((f) => f.id === id) || onTop(id);
       void setLayout({ ...layout, order: layout.order.map((id) => (fixed(id) ? id : q.shift()!)) });
     }
     setDrag(null);
@@ -235,7 +236,10 @@ function Order({ layout, floating, layout_scales, dividerWidth }: { layout: Layo
   );
 }
 
-function Catalog({ layout, floating, goDesktop, scales, brightnessLayout, clockDate, batPrefs }: { layout: LayoutCfg; floating: FloatCfg[]; goDesktop: () => void; scales: Cfg["scales"]; brightnessLayout: Cfg["brightnessLayout"]; clockDate: boolean; batPrefs: Cfg["batPrefs"] }) {
+/** Widgets the top bar can show (the backend's `TOP_WIDGETS`). */
+const TOP_IDS: WidgetId[] = ["netspeed", "cpuring", "gpuring", "memory", "batteryring", "clock"];
+
+function Catalog({ layout, topbar, floating, goDesktop, scales, brightnessLayout, clockDate, batPrefs }: { layout: LayoutCfg; topbar: boolean; floating: FloatCfg[]; goDesktop: () => void; scales: Cfg["scales"]; brightnessLayout: Cfg["brightnessLayout"]; clockDate: boolean; batPrefs: Cfg["batPrefs"] }) {
   // On means "somewhere on screen": a newly enabled widget goes to the desktop, and "Çubuğa ekle" moves it into the dock.
   const toggle = async (id: WidgetId, on: boolean) => {
     const floats = floating.some((f) => f.id === id);
@@ -243,6 +247,7 @@ function Catalog({ layout, floating, goDesktop, scales, brightnessLayout, clockD
     if (!on && floats) await floatClose(id);
     await setLayout({ ...layout, hidden: on ? layout.hidden.filter((h) => h !== id) : [...layout.hidden, id] });
   };
+  const onTop = (id: WidgetId) => topbar && layout.top.includes(id);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("Tümü");
   const needle = q.trim().toLocaleLowerCase("tr");
@@ -324,10 +329,15 @@ function Catalog({ layout, floating, goDesktop, scales, brightnessLayout, clockD
                   </div>
                   <div className="act">
                     <div className="r1">
-                    <span className={floating.some((f) => f.id === id) ? "chip acc" : "chip"}>{!visible ? "Kapalı" : floating.some((f) => f.id === id) ? "Masaüstünde" : "Çubukta"}</span>
+                    <span className={floating.some((f) => f.id === id) || onTop(id) ? "chip acc" : "chip"}>{onTop(id) ? "Üst barda" : !visible ? "Kapalı" : floating.some((f) => f.id === id) ? "Masaüstünde" : "Çubukta"}</span>
   <Switch on={visible} onChange={(v) => void toggle(id, v)} label={`${w.label} göster`} />
                     </div>
                     <div className="r2">
+                  {topbar && TOP_IDS.includes(id) && (
+                    <button className={onTop(id) ? "keybtn rec" : "keybtn"} title="Üst bar ile dock arasında taşı" onClick={() => void setLayout({ ...layout, top: onTop(id) ? layout.top.filter((t) => t !== id) : [...layout.top, id] })}>
+                      {onTop(id) ? "Dock'a al" : "Üst bara al"}
+                    </button>
+                  )}
                   {id !== "apps" &&
                     (floating.some((f) => f.id === id) ? (
                       <>
@@ -981,7 +991,7 @@ export function Settings() {
           </button>
         </div>
       </nav>
-      <main>{tab === "widgets" ? <Catalog layout={s.layout} floating={s.floating} goDesktop={() => setTab("desktop")} scales={s.scales} brightnessLayout={s.brightnessLayout} clockDate={s.clockDate} batPrefs={s.batPrefs} /> : tab === "order" ? <Order layout={s.layout} floating={s.floating} layout_scales={s.scales} dividerWidth={s.dividerWidth} /> : tab === "dock" ? <DockTab s={s} /> : tab === "desktop" ? <Desktop floating={s.floating} /> : tab === "calendar" ? <CalendarTab /> : tab === "design" ? <Design theme={s.theme} startIcon={s.startIcon} look={look} setLook={setLook} s={s} /> : <Behavior bringToMain={s.bringToMain} bringKey={s.bringKey} indicator={s.indicator} hoverLift={s.hoverLift} s={s} />}</main>
+      <main>{tab === "widgets" ? <Catalog layout={s.layout} topbar={s.topbar} floating={s.floating} goDesktop={() => setTab("desktop")} scales={s.scales} brightnessLayout={s.brightnessLayout} clockDate={s.clockDate} batPrefs={s.batPrefs} /> : tab === "order" ? <Order layout={s.layout} topbar={s.topbar} floating={s.floating} layout_scales={s.scales} dividerWidth={s.dividerWidth} /> : tab === "dock" ? <DockTab s={s} /> : tab === "desktop" ? <Desktop floating={s.floating} /> : tab === "calendar" ? <CalendarTab /> : tab === "design" ? <Design theme={s.theme} startIcon={s.startIcon} look={look} setLook={setLook} s={s} /> : <Behavior bringToMain={s.bringToMain} bringKey={s.bringKey} indicator={s.indicator} hoverLift={s.hoverLift} s={s} />}</main>
       </div>
     </div>
   );

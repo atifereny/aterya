@@ -233,6 +233,9 @@ pub async fn set_autohide(app: AppHandle, on: bool) -> Result<(), String> {
 pub async fn set_topbar(app: AppHandle, on: bool) -> Result<(), String> {
     let mut c = current()?;
     c.topbar = on;
+    if on && c.layout.top.is_empty() {
+        c.layout.top = crate::config::TOP_DEFAULT.iter().map(|s| s.to_string()).collect();
+    }
     save_and_emit(&app, &c)?;
     crate::shell::topbar::apply(&app);
     Ok(())
