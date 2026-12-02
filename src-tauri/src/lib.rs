@@ -171,6 +171,9 @@ pub fn run() {
             calendar::start(app.handle().clone());
             update::cleanup();
             update::start(app.handle().clone());
+            let hb = app.handle().clone();
+            // The top bar comes up with the dock, not seconds later (its AppBar changes the work area the dock sits in).
+            std::thread::spawn(move || shell::topbar::apply(&hb));
             let h = app.handle().clone();
             std::thread::spawn(move || {
                 // Off the setup thread (building windows from the main thread's own closure deadlocks).
@@ -180,7 +183,6 @@ pub fn run() {
                 calendar::warm(&h);
                 panel::warm(&h);
                 tip::warm(&h);
-                shell::topbar::apply(&h);
                 langpop::warm(&h);
             });
             Ok(())

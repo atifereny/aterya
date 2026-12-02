@@ -17,7 +17,7 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Shell::{ABN_FULLSCREENAPP, ABN_POSCHANGED};
 use windows::Win32::UI::WindowsAndMessaging::{
     RegisterWindowMessageW, SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNA,
-    WM_DISPLAYCHANGE, WM_DPICHANGED,
+    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_WINDOWPOSCHANGED, SWP_NOZORDER, WINDOWPOS,
 };
 
 /// Payload: whether DWM blur is live (false: paint the solid pill).
@@ -412,9 +412,30 @@ pub fn restart_dock(app: &tauri::AppHandle) {
     });
 }
 
+/// The shell moves windows that sit outside the work area when that area changes (a second AppBar, such as the top
+/// bar, appearing later moved the dock a whole dock-height up). The dock has one place: put it back.
+fn keep_in_place(hwnd: HWND, lp: LPARAM) {
+    if PLACING.load(Ordering::SeqCst) || AUTOHIDE.load(Ordering::Relaxed) || !is_visible() {
+        return;
+    }
+    let wpos = unsafe { &*(lp.0 as *const WINDOWPOS) };
+    if wpos.flags.0 & SWP_NOMOVE.0 != 0 {
+        return;
+    }
+    let Some((rc, _)) = *PLACED.lock().unwrap_or_else(|e| e.into_inner()) else { return };
+    if (wpos.x, wpos.y) == (rc.left, rc.top) {
+        return;
+    }
+    log::info!("[shell] dock was moved to {},{} (shell); back to {},{}", wpos.x, wpos.y, rc.left, rc.top);
+    unsafe {
+        let _ = SetWindowPos(hwnd, None, rc.left, rc.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
 /// Window messages the glass subclass passes on (after default handling).
 pub(crate) fn on_message(hwnd: HWND, msg: u32, wp: WPARAM, _lp: LPARAM) {
     match msg {
+        WM_WINDOWPOSCHANGED => keep_in_place(hwnd, _lp),
         m if m == appbar::CALLBACK && wp.0 as u32 == ABN_POSCHANGED => place(hwnd),
         m if m == appbar::CALLBACK && wp.0 as u32 == ABN_FULLSCREENAPP => fullscreen::check(),
         WM_DPICHANGED | WM_DISPLAYCHANGE => place(hwnd),
