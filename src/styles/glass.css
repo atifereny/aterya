@@ -571,3 +571,9 @@ html:has(.topbar), html:has(.topbar) body, html:has(.topbar) #root { background:
 .tb-app { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tb-app b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
 .tb-app img { flex: none; }
+.tb-right { margin-left: auto; display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; }
+.tb-net { display: flex; flex-direction: column; font-size: 9.5px; line-height: 1.1; opacity: 0.8; min-width: 62px; }
+.tb-stat { display: flex; align-items: center; gap: 5px; }
+.tb-stat em { font-style: normal; font-size: 10px; opacity: 0.65; letter-spacing: 0.02em; }
+.tb-stat b { font-weight: 600; }
+.tb-clock { cursor: pointer; white-space: nowrap; }
