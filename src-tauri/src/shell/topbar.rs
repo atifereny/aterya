@@ -12,7 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 /// Bar height in CSS px.
-pub const BAR_CSS: f64 = 32.0;
+pub const BAR_CSS: f64 = 38.0;
 const LABEL: &str = "topbar";
 
 /// HWND while the bar's AppBar is registered; 0 otherwise.

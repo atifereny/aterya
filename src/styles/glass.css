@@ -567,18 +567,25 @@ html[data-edge="right"] .dots { left: auto; right: -6px; }
 /* Top bar: a thin translucent strip along the top of the screen. */
 html:has(.topbar), html:has(.topbar) body, html:has(.topbar) #root { background: transparent; }
 .topbar { position: fixed; inset: 0; background: rgba(22, 22, 26, 0.55); border-bottom: 1px solid rgba(255, 255, 255, 0.1); color: #fff; }
-.topbar { display: flex; align-items: center; padding: 0 14px; font: 13px "Segoe UI Variable Text", "Segoe UI", sans-serif; user-select: none; cursor: default; }
+.topbar { display: flex; align-items: center; padding: 0 14px; font: 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; user-select: none; cursor: default; }
 .tb-app { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tb-app b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
-.tb-app img { flex: none; }
-.tb-right { margin-left: auto; display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; }
-.tb-net { display: flex; flex-direction: column; font-size: 9.5px; line-height: 1.1; opacity: 0.8; min-width: 62px; }
-.tb-stat { display: flex; align-items: center; gap: 5px; }
-.tb-stat em { font-style: normal; font-size: 10px; opacity: 0.65; letter-spacing: 0.02em; }
+.tb-app img { flex: none; width: 19px; height: 19px; }
+.tb-right { margin-left: auto; display: flex; align-items: center; gap: 12px; height: 100%; font-variant-numeric: tabular-nums; }
+.tb-net { display: flex; flex-direction: column; font-size: 11.5px; line-height: 1.15; opacity: 0.85; min-width: 78px; }
+.tb-stat { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.tb-stat svg { width: 21px; height: 21px; }
+.tb-stat em { font-style: normal; font-size: 11.5px; opacity: 0.65; letter-spacing: 0.02em; }
 .tb-stat b { font-weight: 600; }
-.tb-clock { cursor: pointer; white-space: nowrap; }
-.tb-scaled { zoom: 0.55; display: flex; align-items: center; }
-.tb-scaled .tile { margin: 0; }
+.tb-clock { cursor: pointer; white-space: nowrap; padding: 4px 9px; border-radius: 9px; transition: background 200ms ease; }
+.tb-clock:hover { background: rgba(255, 255, 255, 0.14); }
+.tb-clock:active { background: rgba(255, 255, 255, 0.2); }
+/* Dock tiles on the bar: the tile's own plate and padding go, so the same content can be drawn larger in the strip. */
+.tb-scaled { zoom: 0.78; display: flex; align-items: center; }
+.tb-scaled .tile { margin: 0; padding: 2px 8px; background: none; gap: 8px; border-radius: 10px; }
+.tb-scaled .tile:not(.no-grow):not(.system):hover, .tb-scaled .tile.clock:hover { transform: none; background: rgba(255, 255, 255, 0.14); }
+.tb-scaled .tile { transition: background 200ms ease; }
+.tb-scaled .tile:active { background: rgba(255, 255, 255, 0.2); }
 
 /* The top bar clock's panel. */
 html:has(.panel), html:has(.panel) body, html:has(.panel) #root { background: transparent; }
@@ -649,3 +656,8 @@ html[data-theme="light"] .mx.panel { background: rgba(255, 255, 255, var(--pn-a,
 .pn-stage { flex: none; width: 392px; padding: 16px; border-radius: 16px; background: linear-gradient(135deg, #ff7a1a, #7a2b0f 45%, #0fb5ac); }
 .mx.panel.pn-preview { position: relative; inset: auto; width: 360px; overflow: hidden; backdrop-filter: blur(calc(var(--pn-b, 1) * 22px)) saturate(1.2); }
 .pn-preview .pn-box { padding: 6px 4px; }
+
+.tb-scaled .calw .cal-next .dim { font-size: 13px; }
+.tb-scaled .calw .cal-line { font-size: 14.5px; }
+.tb-scaled .calw .cal-badge b { font-size: 20px; }
+.tb-scaled .calw .cal-badge em { font-size: 11px; }
