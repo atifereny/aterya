@@ -772,3 +772,14 @@ html:has(.mcard), html:has(.mcard) body, html:has(.mcard) #root { background: tr
 html[data-theme="light"] .mx.mcard { color: #15151a; }
 html[data-theme="light"] .mc-play { background: #15151a; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .mx.mcard, .mx.mcard.in { transition: none; } .mc-box > * { transition: none; } }
+
+/* The clock panel opens like the media card: it grows out of the clock, anchored at the bar's right end. */
+.mx.panel.mcard { clip-path: inset(0 0 calc(100% - 34px) calc(100% - 150px) round 12px); }
+.mx.panel.mcard.in { clip-path: inset(0 0 0 0 round 20px); }
+.mx.panel.mcard .pn-box { padding: 18px 20px 16px; gap: 11px; }
+.mx.panel.mcard .pn-time { font-size: 38px; font-weight: 700; letter-spacing: -0.5px; }
+.mx.panel.mcard .pn-date { font-size: 13px; opacity: 0.7; }
+.mx.panel.mcard .pn-track { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.16); }
+.mx.panel.mcard .pn-track i { border-radius: 4px; }
+.mx.panel.mcard .pn-bar-h { font-size: 12.5px; }
+.tb-clock { transition: background 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }

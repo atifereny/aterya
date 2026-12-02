@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EVENTS, glassBlur, openNotifications, openTaskManager, panelFit, sensorsGet, topGet, useEvent, useSettings, type Sensors, type Top } from "../lib/ipc";
+import { EVENTS, glassBlur, openNotifications, panelHover, openTaskManager, panelFit, sensorsGet, topGet, useEvent, useSettings, type Sensors, type Top } from "../lib/ipc";
 import { applyLook } from "../lib/look";
 
 const EMPTY: Sensors = { cpu: {}, gpu: {}, ram: { used: 0, total: 0 }, down: 0, up: 0, disks: [], hwinfo: false };
@@ -107,7 +107,7 @@ export function PanelPopup() {
     return () => ro.disconnect();
   }, []);
   return (
-    <div className={`mx panel${open ? " in" : ""}${solid ? " solid" : ""}`}>
+    <div className={`mx panel mcard${open ? " in" : ""}${solid ? " solid" : ""}`} onMouseEnter={() => void panelHover("card", true, 0)} onMouseLeave={() => void panelHover("card", false, 0)}>
       <PanelView s={s} top={top} now={now} live boxRef={box} />
     </div>
   );

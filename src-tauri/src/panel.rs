@@ -3,7 +3,7 @@
 use crate::popup::Popup;
 use tauri::AppHandle;
 
-static POPUP: Popup = Popup::new("panel", 360, "panel://open").glass();
+static POPUP: Popup = Popup::new("panel", 360, "panel://open").glass().hover();
 
 /// Blur strength for a panel opacity setting: full from half way up, fading out below it (0 = clear glass).
 pub fn level(opacity: f64) -> f32 {
@@ -27,9 +27,10 @@ pub fn warm(app: &AppHandle) {
     POPUP.warm(app);
 }
 
+/// Pointer over / out of the bar's clock ("bar") or the panel ("card"): the panel opens on hover.
 #[tauri::command]
-pub async fn panel_toggle(app: AppHandle, icon_cx: f64) -> Result<(), String> {
-    POPUP.toggle(app, icon_cx, 520.0).await
+pub async fn panel_hover(app: AppHandle, who: String, on: bool, icon_cx: f64) {
+    POPUP.hover_event(app, &who, on, icon_cx, 520.0).await;
 }
 
 #[tauri::command]

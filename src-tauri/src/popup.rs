@@ -43,6 +43,9 @@ pub struct Popup {
     glass: bool,
     /// Opened by hovering (not by a click): shown without taking the focus, so it does not close on a blur.
     hover: bool,
+    /// The pointer is over the bar's trigger / over the popup (hover popups).
+    bar_over: AtomicBool,
+    card_over: AtomicBool,
 }
 
 #[derive(Serialize, Clone)]
@@ -50,7 +53,7 @@ struct Open(bool);
 
 impl Popup {
     pub const fn new(label: &'static str, width_css: i32, open_event: &'static str) -> Self {
-        Self { label, width_css, open_event, open: AtomicBool::new(false), last_h: AtomicI32::new(0), icon: AtomicI32::new(0), closed_at: Mutex::new(None), glass: false, hover: false }
+        Self { label, width_css, open_event, open: AtomicBool::new(false), last_h: AtomicI32::new(0), icon: AtomicI32::new(0), closed_at: Mutex::new(None), glass: false, hover: false, bar_over: AtomicBool::new(false), card_over: AtomicBool::new(false) }
     }
 
     /// This popup opens on hover and never takes the focus.
@@ -206,6 +209,31 @@ impl Popup {
             }
         })
         .map_err(|e| e.to_string())
+    }
+
+    /// Pointer events of a hover popup. `who` is "bar" (the trigger) or "card" (the popup itself); `icon_cx` (bar only) is
+    /// the trigger's centre along the bar, CSS px. Opens after a short intent delay, closes a grace period after the pointer
+    /// left both, so it can cross the gap between them.
+    pub async fn hover_event(&'static self, app: AppHandle, who: &str, on: bool, icon_cx: f64, default_h: f64) {
+        const INTENT: Duration = Duration::from_millis(140);
+        const GRACE: Duration = Duration::from_millis(320);
+        let nap = |d: Duration| async move {
+            let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(d)).await;
+        };
+        if who == "card" { &self.card_over } else { &self.bar_over }.store(on, Ordering::SeqCst);
+        if on && who == "bar" {
+            nap(INTENT).await;
+            if self.bar_over.load(Ordering::SeqCst) && !self.is_open() {
+                crate::shell::set_anchor(true);
+                let _ = self.open_hover(app, icon_cx, default_h).await;
+            }
+        } else if !on {
+            nap(GRACE).await;
+            if !self.bar_over.load(Ordering::SeqCst) && !self.card_over.load(Ordering::SeqCst) && self.is_open() {
+                let a = app.clone();
+                let _ = app.run_on_main_thread(move || self.hide(&a));
+            }
+        }
     }
 
     /// Opens a hover popup at `icon_cx` (CSS px along the bar the pointer is on) unless it is already open.

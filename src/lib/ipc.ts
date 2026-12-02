@@ -217,7 +217,7 @@ export const calEventUpdate = (id: string, title: string, start: number, end: nu
   invoke<void>("cal_event_update", { id, title, start, end, allDay, color });
 export const calEventDelete = (id: string) => invoke<void>("cal_event_delete", { id });
 export const calToggle = (iconCx: number) => invoke<void>("cal_toggle", { iconCx });
-export const panelToggle = (iconCx: number) => invoke<void>("panel_toggle", { iconCx });
+export const panelHover = (who: "bar" | "card", on: boolean, iconCx: number) => invoke<void>("panel_hover", { who, on, iconCx });
 export const panelFit = (height: number) => invoke<void>("panel_fit", { height });
 export const calFit = (height: number) => invoke<void>("cal_fit", { height });
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EVENTS, batteryGet, setAnchor, panelToggle, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
+import { EVENTS, batteryGet, setAnchor, panelHover, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
 import { applyLook } from "../lib/look";
 import { MediaCenter } from "./MediaCenter";
 import { WIDGET_INFO } from "../lib/widgets";
@@ -74,7 +74,11 @@ function Item({ id }: { id: WidgetId }) {
   if (id === "clock") {
     const { time, date } = formatClock(now);
     return (
-      <span className="tb-clock" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); void panelToggle(r.left + r.width / 2); }}>
+      <span
+        className="tb-clock"
+        onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); void panelHover("bar", true, r.left + r.width / 2); }}
+        onMouseLeave={() => void panelHover("bar", false, 0)}
+      >
         {date} {time}
       </span>
     );
