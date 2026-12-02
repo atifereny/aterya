@@ -191,6 +191,8 @@ pub struct Config {
     pub dock_gap: Option<f64>,
     /// The dock slides away from the screen edge until the pointer or the Windows key calls it back.
     pub dock_autohide: bool,
+    /// Second AppBar along the top of the dock's screen (see `shell::topbar`).
+    pub topbar: bool,
     /// App icons lift and grow under the pointer; missing means on.
     pub hover_lift: Option<bool>,
     /// The clock widget shows the date next to the time; missing means yes.

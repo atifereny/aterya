@@ -4,6 +4,7 @@ pub mod autohide;
 pub mod fullscreen;
 pub mod glass;
 pub mod taskbar;
+pub mod topbar;
 
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU8, Ordering};
@@ -397,6 +398,7 @@ pub(crate) fn set_visible(visible: bool) {
     unsafe {
         let _ = ShowWindow(HWND(h as *mut _), if visible { SW_SHOWNA } else { SW_HIDE });
     }
+    topbar::set_visible(visible);
     log::info!("[shell] dock {}", if visible { "shown" } else { "hidden for fullscreen app" });
     if let Some(app) = APP.get() {
         let _ = app.emit(VISIBILITY_EVENT, visible);
@@ -429,6 +431,7 @@ pub fn teardown() {
     if h != 0 {
         appbar::unregister(HWND(h as *mut _));
     }
+    topbar::teardown();
     taskbar::restore_all();
 }
 

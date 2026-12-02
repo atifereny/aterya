@@ -563,3 +563,7 @@ html[data-edge="right"] .dots { left: auto; right: -6px; }
 .hw-refresh.err { background: rgba(248, 113, 113, 0.7); }
 .hw-refresh b { font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .hw-refresh, .hw-refresh.busy svg { transition: none; animation: none; } }
+
+/* Top bar: a thin translucent strip along the top of the screen. */
+html:has(.topbar), html:has(.topbar) body, html:has(.topbar) #root { background: transparent; }
+.topbar { position: fixed; inset: 0; background: rgba(22, 22, 26, 0.55); border-bottom: 1px solid rgba(255, 255, 255, 0.1); color: #fff; }

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { StartIcon, START_ICONS } from "../lib/StartIcon";
-import { autostartGet, autostartSet, backupExport, backupImport, setAutoUpdate, updateCheck, updateInstall, updateState, type UpdateInfo, setAutohide, setClockDate, setDockEdge, setHoverLift, setDividerWidth, setIcons, setLook, demo, monitorsList, setMonitorOrder, setDock, type MonitorInfo, requestState, setIndicator, setStartIcon, floatClose, floatOpen, floatPin, quitApp, setBrightnessLayout, setWidgetScale, restartApp, setBringKey, setBringToMain, setLayout, setTheme, useSettings, type FloatCfg, type LayoutCfg, type Settings as Cfg, type ThemeCfg, type WidgetId } from "../lib/ipc";
+import { autostartGet, autostartSet, backupExport, backupImport, setAutoUpdate, updateCheck, updateInstall, updateState, type UpdateInfo, setAutohide, setTopbar, setClockDate, setDockEdge, setHoverLift, setDividerWidth, setIcons, setLook, demo, monitorsList, setMonitorOrder, setDock, type MonitorInfo, requestState, setIndicator, setStartIcon, floatClose, floatOpen, floatPin, quitApp, setBrightnessLayout, setWidgetScale, restartApp, setBringKey, setBringToMain, setLayout, setTheme, useSettings, type FloatCfg, type LayoutCfg, type Settings as Cfg, type ThemeCfg, type WidgetId } from "../lib/ipc";
 import { WIDGET_INFO } from "../lib/widgets";
 import { CalendarTab } from "./CalendarTab";
 import { BatteryDevices } from "./BatteryDevices";
@@ -448,6 +448,13 @@ function DockTab({ s }: { s: Cfg }) {
           <span>Dock ekranın altına kayıp saklanır. Fareyi ekranın alt kenarına götürünce ya da Windows tuşuna basınca geri gelir. Gizliyken pencereler tüm ekranı kullanır.</span>
         </div>
         <Switch on={s.dockAutohide} label="Otomatik gizle" onChange={(v) => void setAutohide(v)} />
+      </div>
+      <div className="card static">
+        <div className="meta">
+          <b>Üst bar</b>
+          <span>Ekranın üstünde ince bir bar. Pencereler barın altında başlar. Dock üst kenardayken kapalı kalır.</span>
+        </div>
+        <Switch on={s.topbar} label="Üst bar" onChange={(v) => void setTopbar(v)} />
       </div>
       <div className="card static">
         <div className="meta">

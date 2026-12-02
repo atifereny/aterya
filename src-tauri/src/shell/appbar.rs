@@ -6,14 +6,46 @@ use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 /// Message the shell sends the dock for ABN_* notifications (wParam = the ABN code).
 pub const CALLBACK: u32 = WM_APP + 1;
 
-fn data(hwnd: HWND) -> APPBARDATA {
-    let edge = match super::edge() {
+fn abe(edge: super::Edge) -> u32 {
+    match edge {
         super::Edge::Bottom => ABE_BOTTOM,
         super::Edge::Top => ABE_TOP,
         super::Edge::Left => ABE_LEFT,
         super::Edge::Right => ABE_RIGHT,
-    };
-    APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: hwnd, uCallbackMessage: CALLBACK, uEdge: edge, ..Default::default() }
+    }
+}
+
+fn data_for(hwnd: HWND, edge: super::Edge) -> APPBARDATA {
+    APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: hwnd, uCallbackMessage: CALLBACK, uEdge: abe(edge), ..Default::default() }
+}
+
+fn data(hwnd: HWND) -> APPBARDATA {
+    data_for(hwnd, super::edge())
+}
+
+/// The top bar's own reservation: always the top edge of `monitor`, `height_px` (physical) tall. Returns the rect the
+/// shell would grant. Same protocol as the dock's `query`.
+pub fn query_top(hwnd: HWND, monitor: RECT, height_px: i32) -> RECT {
+    let mut d = data_for(hwnd, super::Edge::Top);
+    unsafe {
+        SHAppBarMessage(ABM_NEW, &mut d);
+        d.rc = RECT { bottom: monitor.top + height_px, ..monitor };
+        SHAppBarMessage(ABM_QUERYPOS, &mut d);
+    }
+    d.rc.bottom = d.rc.top + height_px;
+    d.rc
+}
+
+pub fn set_pos_top(hwnd: HWND, rc: RECT) -> RECT {
+    let mut d = APPBARDATA { rc, ..data_for(hwnd, super::Edge::Top) };
+    unsafe { SHAppBarMessage(ABM_SETPOS, &mut d) };
+    d.rc
+}
+
+pub fn unregister_top(hwnd: HWND) {
+    let mut d = data_for(hwnd, super::Edge::Top);
+    unsafe { SHAppBarMessage(ABM_REMOVE, &mut d) };
+    log::info!("[appbar] top bar ABM_REMOVE sent");
 }
 
 /// Register (no-op if already registered) as a bottom appbar `height_px` (physical) tall on
