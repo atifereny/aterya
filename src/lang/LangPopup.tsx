@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useGlass } from "../lib/useGlass";
 import { EVENTS, langList, langSelect, useEvent, type Layout } from "../lib/ipc";
 
 const SPEAKER = "M11 5 6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13";
@@ -36,6 +37,7 @@ const SEP_BEFORE = new Set(["pin", "unpin", "taskmgr", "desktop", "recent:0", "c
 const DANGER = new Set(["end", "clear"]);
 
 export function LangPopup() {
+  const glass = useGlass();
   const openEvt = useEvent<boolean>(EVENTS.langOpen, false);
   const [open, setOpen] = useState(false);
   const [layouts, setLayouts] = useState<Layout[]>([]);
@@ -47,7 +49,7 @@ export function LangPopup() {
     return () => cancelAnimationFrame(a);
   }, [openEvt]);
   return (
-    <div className={open ? "lp in" : "lp"}>
+    <div className={(open ? "lp in" : "lp") + glass}>
       {layouts.map((l) => (
         <button key={l.hkl} className={`lp-row${l.current ? " cur" : ""}${SEP_BEFORE.has(l.hkl) ? " grp" : ""}${DANGER.has(l.hkl) ? " danger" : ""}`} onClick={() => void langSelect(l.hkl)}>
           <span className="lp-code">

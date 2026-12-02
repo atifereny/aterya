@@ -304,7 +304,10 @@ fn ensure(app: &AppHandle) -> Result<WebviewWindow, String> {
         .build()
         .map_err(|e| e.to_string())?;
     let h = w.hwnd().map_err(|e| e.to_string())?.0 as isize;
-    w.run_on_main_thread(move || crate::nocaption::apply(h))
+    w.run_on_main_thread(move || {
+        crate::nocaption::apply(h);
+        crate::popup::glass_init(h);
+    })
     .map_err(|e| e.to_string())?;
     let app2 = app.clone();
     w.on_window_event(move |e| {
@@ -319,6 +322,7 @@ fn ensure(app: &AppHandle) -> Result<WebviewWindow, String> {
 fn hide(app: &AppHandle) {
     OPEN.store(false, Ordering::SeqCst);
     let _ = app.emit("lang://open", false);
+    crate::popup::glass_fade_out(app, "langpop");
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(190));
@@ -352,6 +356,7 @@ fn place(app: &AppHandle, rows: usize) -> Result<(), String> {
     let (x, y) = crate::shell::popup_pos(dr, ICON_CX.load(Ordering::SeqCst), (w, h), px(ABOVE_DOCK_CSS), px(8), mon);
     unsafe {
         let _ = SetWindowPos(me, Some(HWND_TOPMOST), x, y, w, h, SWP_SHOWWINDOW);
+        crate::shell::glass::popup_fade(me, true);
         let _ = SetForegroundWindow(me);
     }
     Ok(())

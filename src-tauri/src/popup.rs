@@ -11,6 +11,20 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 const ABOVE_DOCK_CSS: f64 = 8.0;
 
+/// Gives a popup window that manages itself (outside `Popup`) the glass. Main thread, once, after the window exists.
+pub fn glass_init(hwnd: isize) {
+    let level = crate::panel::level(crate::settings::current().map_or(0.3, |c| crate::settings::panel_opacity(&c)));
+    crate::shell::glass::apply_popup(windows::Win32::Foundation::HWND(hwnd as *mut _), level, 18.0);
+}
+
+/// Fades a self-managed popup's glass out when it closes.
+pub fn glass_fade_out(app: &AppHandle, label: &'static str) {
+    if let Some(Ok(h)) = app.get_webview_window(label).map(|w| w.hwnd()) {
+        let hv = h.0 as isize;
+        let _ = app.run_on_main_thread(move || crate::shell::glass::popup_fade(windows::Win32::Foundation::HWND(hv as *mut _), false));
+    }
+}
+
 pub struct Popup {
     /// Window label and the page hash (`index.html#<label>`).
     pub label: &'static str,
@@ -61,12 +75,10 @@ impl Popup {
             .map_err(|e| e.to_string())?;
         let h = w.hwnd().map_err(|e| e.to_string())?.0 as isize;
         let glass = self.glass;
-        let label = self.label;
         w.run_on_main_thread(move || {
             crate::nocaption::apply(h);
             if glass {
-                let level = if label == "panel" { crate::panel::level(crate::settings::current().map_or(0.3, |c| crate::settings::panel_opacity(&c))) } else { 1.0 };
-                crate::shell::glass::apply_popup(windows::Win32::Foundation::HWND(h as *mut _), level, 18.0);
+                glass_init(h);
             }
         })
         .map_err(|e| e.to_string())?;
@@ -161,7 +173,8 @@ impl Popup {
         };
         let a = app.clone();
         app.run_on_main_thread(move || {
-            if self.place(&a, height, true).is_err() {
+            if let Err(e) = self.place(&a, height, true) {
+                log::warn!("[popup] {} place failed: {e}", self.label);
                 self.open.store(false, Ordering::SeqCst);
             } else {
                 let _ = a.emit(self.open_event, true);

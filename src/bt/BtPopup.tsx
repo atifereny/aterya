@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useGlass } from "../lib/useGlass";
 import { listen } from "@tauri-apps/api/event";
 import { btFit, btGet, btSetPower, btSetPref, EVENTS, useEvent, type BtDevice, type BtState } from "../lib/ipc";
 import { BT_ICONS, BtIcon, batColor } from "../widgets/BtIcons";
@@ -48,6 +49,7 @@ function Device({ d, open, onOpen, onPatch }: { d: BtDevice; open: boolean; onOp
 }
 
 export function BtPopup() {
+  const glass = useGlass();
   const openEvt = useEvent<boolean>(EVENTS.btOpen, false);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -105,7 +107,7 @@ export function BtPopup() {
   };
 
   return (
-    <div className={open || (fallback && !seenEvent.current) ? "mx bt in" : "mx bt"}>
+    <div className={(open || (fallback && !seenEvent.current) ? "mx bt in" : "mx bt") + glass}>
       <div ref={box} className="bt-box">
         <div className="mx-row mx-master">
           <span className="mx-mute bt-logo"><BtIcon kind="bluetooth" size={20} /></span>

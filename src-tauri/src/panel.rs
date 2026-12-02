@@ -13,10 +13,13 @@ pub fn level(opacity: f64) -> f32 {
 /// The setting changed: the open (or hidden) panel's blur follows at once.
 pub fn set_level(app: &AppHandle, opacity: f64) {
     use tauri::Manager;
-    if let Some(Ok(h)) = app.get_webview_window("panel").map(|w| w.hwnd()) {
-        let hv = h.0 as isize;
-        let l = level(opacity);
-        let _ = app.run_on_main_thread(move || crate::shell::glass::popup_set_level(windows::Win32::Foundation::HWND(hv as *mut _), l));
+    let l = level(opacity);
+    // Every popup with the glass shares the one setting.
+    for label in ["panel", "cal", "bt", "langpop", "mixer"] {
+        if let Some(Ok(h)) = app.get_webview_window(label).map(|w| w.hwnd()) {
+            let hv = h.0 as isize;
+            let _ = app.run_on_main_thread(move || crate::shell::glass::popup_set_level(windows::Win32::Foundation::HWND(hv as *mut _), l));
+        }
     }
 }
 

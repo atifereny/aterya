@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useGlass } from "../lib/useGlass";
 import { EVENTS, mixerFit, mixerList, mixerSetMute, mixerSetVolume, requestState, setVolume, toggleMute, useEvent, type MixerApp, type SystemState } from "../lib/ipc";
 import { SpeakerIcon } from "../widgets/icons";
 
@@ -49,6 +50,7 @@ function Row({ icon, name, volume, muted, onVolume, onMute, master }: RowProps) 
 }
 
 export function Mixer() {
+  const glass = useGlass();
   const sys = useEvent<SystemState>(EVENTS.system, { volume: 0, muted: false, network: "offline" });
   const openEvt = useEvent<boolean>(EVENTS.mixerOpen, false);
   const [open, setOpen] = useState(false);
@@ -92,7 +94,7 @@ export function Mixer() {
   }, [openEvt]);
   const patch = (id: string, p: Partial<MixerApp>) => setApps((a) => a.map((x) => (x.id === id ? { ...x, ...p } : x)));
   return (
-    <div className={open || (fallback && !seenEvent.current) ? "mx in" : "mx"}>
+    <div className={(open || (fallback && !seenEvent.current) ? "mx in" : "mx") + glass}>
       <Row name="Ana ses" volume={sys.volume} muted={sys.muted} master onVolume={(v) => void setVolume(v)} onMute={() => void toggleMute()} />
       <div className="mx-sep" />
       {apps.length === 0 && <div className="dim mx-empty">Ses çalan uygulama yok</div>}

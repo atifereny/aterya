@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::time::Duration as Wait;
 use tauri::{AppHandle, Emitter};
 
-static POPUP: Popup = Popup::new("cal", 420, "cal://open");
+static POPUP: Popup = Popup::new("cal", 420, "cal://open").glass();
 
 /// One event of a feed as written in it; recurring ones are expanded on demand.
 #[derive(Clone, Debug, Default)]

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useGlass } from "../lib/useGlass";
 import { calEventAdd, calEventDelete, calEventUpdate, calFit, calRefresh, EVENTS, useEvent, type CalEvent } from "../lib/ipc";
 import { CAL_COLORS } from "./colors";
 import { useCalendar } from "../widgets/Calendar";
@@ -79,6 +80,7 @@ function EventForm({ day, edit, onDone, onSaved }: { day: Date; edit?: CalEvent;
 }
 
 export function CalPopup() {
+  const glass = useGlass();
   const openEvt = useEvent<boolean>(EVENTS.calOpen, false);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -131,7 +133,7 @@ export function CalPopup() {
     void calRefresh().finally(() => setSpin(false));
   };
   return (
-    <div className={open || (fallback && !seenEvent.current) ? "mx cal in" : "mx cal"}>
+    <div className={(open || (fallback && !seenEvent.current) ? "mx cal in" : "mx cal") + glass}>
       <div ref={box} className="cal-box">
         <div className="cal-head">
           <b className="cal-month">{monthName(month)}</b>
