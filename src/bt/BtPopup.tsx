@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useGlass } from "../lib/useGlass";
 import { listen } from "@tauri-apps/api/event";
-import { btFit, btGet, btSetPower, btSetPref, EVENTS, useEvent, type BtDevice, type BtState } from "../lib/ipc";
+import { btFit, btGet, btHover, btSetPower, btSetPref, EVENTS, useEvent, type BtDevice, type BtState } from "../lib/ipc";
 import { BT_ICONS, BtIcon, batColor } from "../widgets/BtIcons";
 
 const EMPTY: BtState = { available: false, on: false, devices: [] };
@@ -107,7 +107,7 @@ export function BtPopup() {
   };
 
   return (
-    <div className={(open || (fallback && !seenEvent.current) ? "mx bt in" : "mx bt") + glass}>
+    <div className={(open || (fallback && !seenEvent.current) ? "mx bt mcard in" : "mx bt mcard") + glass} onMouseEnter={() => void btHover("card", true, 0, false)} onMouseLeave={() => void btHover("card", false, 0, false)}>
       <div ref={box} className="bt-box">
         <div className="mx-row mx-master">
           <span className="mx-mute bt-logo"><BtIcon kind="bluetooth" size={20} /></span>

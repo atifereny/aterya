@@ -669,7 +669,7 @@ html[data-theme="light"] .mx.panel { background: rgba(255, 255, 255, var(--pn-a,
 /* Hidden icons, sound, network and Bluetooth are drawn larger on the bar. */
 .tb-scaled .tray, .tb-scaled .system { zoom: 1.12; }
 .tb-scaled .tray-chevron svg { width: 16px; height: 16px; }
-.tb-scaled .btw { zoom: 1.35; }
+.tb-scaled .btw { zoom: 1.12; }
 .tb-scaled .btw .bt-dev { font-size: 9px; }
 .tb-item { display: flex; align-items: center; }
 
@@ -783,3 +783,16 @@ html[data-theme="light"] .mc-play { background: #15151a; color: #fff; }
 .mx.panel.mcard .pn-track i { border-radius: 4px; }
 .mx.panel.mcard .pn-bar-h { font-size: 12.5px; }
 .tb-clock { transition: background 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Bluetooth: a modern round badge, and a popup that grows out of the widget like the other cards. */
+.btw .bt-main { display: inline-flex; color: #fff; }
+.bt-glyph { display: inline-grid; place-items: center; color: rgba(255, 255, 255, 0.5); transition: color 260ms ease, opacity 260ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+.bt-glyph.on { color: #fff; }
+.btw:hover .bt-glyph { transform: scale(1.08); }
+.btw:active .bt-glyph { transform: scale(0.94); }
+/* The glyph has no plate or frame behind it, also while the pointer is over it. */
+.tile.btw:not(.no-grow):not(.system):hover, .tb-scaled .tile.btw:not(.no-grow):not(.system):hover, .tb-scaled .tile.btw:active { background: none; }
+.tb-scaled .tile.btw { padding: 2px 6px; }
+html[data-theme="light"] .bt-glyph { color: rgba(0, 0, 0, 0.45); }
+html[data-theme="light"] .bt-glyph.on { color: #15151a; }
+.mx.bt.mcard { padding: 10px 12px; }

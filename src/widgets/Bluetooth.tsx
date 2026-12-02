@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { btGet, btToggle, EVENTS, useEvent, type BtState } from "../lib/ipc";
+import { btGet, btHover, type BtState } from "../lib/ipc";
 import { along } from "../lib/axis";
 import { BtIcon, batColor } from "./BtIcons";
 
@@ -30,27 +30,41 @@ export function useBluetooth(): BtState {
   return s;
 }
 
-function useOpenToggle() {
-  const open = useEvent<boolean>(EVENTS.btOpen, false);
-  const atDown = useRef(false);
-  return { down: () => { atDown.current = open; }, atDown };
+/** Pointer handlers: the popup opens while the pointer rests on the widget and closes when it leaves both. */
+function useHoverOpen(ref: React.RefObject<HTMLDivElement | null>) {
+  const top = location.hash === "#topbar";
+  return {
+    onMouseEnter: () => void btHover("bar", true, along(ref.current!.getBoundingClientRect()), top),
+    onMouseLeave: () => void btHover("bar", false, 0, top),
+  };
+}
+
+/** The Bluetooth mark, macOS Tahoe style: a bare, slightly bold glyph. White while on, dimmed while off. */
+function BtBadge({ on, size = 24 }: { on: boolean; size?: number }) {
+  const g = Math.round(size * 0.74);
+  return (
+    <span className={on ? "bt-glyph on" : "bt-glyph"} style={{ width: size, height: size }}>
+      <svg width={g} height={g} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M6.5 7.5l11 9-5.5 4.8V2.7l5.5 4.8-11 9" />
+      </svg>
+    </span>
+  );
 }
 
 /** Bluetooth switch state and the devices the user chose to show: their icon and battery. */
 export function Bluetooth() {
   const s = useBluetooth();
   const ref = useRef<HTMLDivElement>(null);
-  const { down, atDown } = useOpenToggle();
+  const hover = useHoverOpen(ref);
   const shown = s.devices.filter((d) => d.connected); // hidden ones stay mounted so they can slide out and back in
   return (
     <div
       ref={ref}
       className={s.on ? "tile btw" : "tile btw off"}
-      title={!s.available ? "Bluetooth bulunamadı" : s.on ? "Bluetooth açık · tıkla: cihazlar" : "Bluetooth kapalı · tıkla: aç/kapat"}
-      onPointerDown={down}
-      onClick={() => void btToggle(along(ref.current!.getBoundingClientRect()), 260, atDown.current)}
+      title={!s.available ? "Bluetooth bulunamadı" : s.on ? "Bluetooth açık" : "Bluetooth kapalı"}
+      {...hover}
     >
-      <span className="bt-main"><BtIcon kind="bluetooth" size={17} /></span>
+      <span className="bt-main"><BtBadge on={s.on} /></span>
       {shown.map((d) => (
           <span className={s.on && d.show ? "bt-dev" : "bt-dev gone"} key={d.id} title={`${d.name}${d.battery != null ? ` %${d.battery}` : ""}`}>
             <BtIcon kind={d.icon} size={15} />
@@ -65,11 +79,11 @@ export function Bluetooth() {
 export function SideBluetooth() {
   const s = useBluetooth();
   const ref = useRef<HTMLDivElement>(null);
-  const { down, atDown } = useOpenToggle();
+  const hover = useHoverOpen(ref);
   const shown = s.devices.filter((d) => d.connected);
   return (
-    <div ref={ref} className={s.on ? "tile side btw" : "tile side btw off"} title={s.on ? "Bluetooth açık" : "Bluetooth kapalı"} onPointerDown={down} onClick={() => void btToggle(along(ref.current!.getBoundingClientRect()), 260, atDown.current)}>
-      <BtIcon kind="bluetooth" size={17} />
+    <div ref={ref} className={s.on ? "tile side btw" : "tile side btw off"} title={s.on ? "Bluetooth açık" : "Bluetooth kapalı"} {...hover}>
+      <BtBadge on={s.on} size={22} />
       {shown.map((d) => (
           <span className={s.on && d.show ? "bt-dev" : "bt-dev gone"} key={d.id} title={d.name}>
             <BtIcon kind={d.icon} size={14} />

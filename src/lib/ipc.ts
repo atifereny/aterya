@@ -181,7 +181,7 @@ export interface BtState {
 export const btGet = () => invoke<BtState>("bt_get");
 export const btSetPower = (on: boolean) => invoke<void>("bt_set_power", { on });
 export const btSetPref = (id: string, show: boolean, icon: string) => invoke<void>("bt_set_pref", { id, show, icon });
-export const btToggle = (iconCx: number, height: number, wasOpen: boolean) => invoke<void>("bt_toggle", { iconCx, height, wasOpen });
+export const btHover = (who: "bar" | "card", on: boolean, iconCx: number, top: boolean) => invoke<void>("bt_hover", { who, on, iconCx, top });
 export const btFit = (height: number) => invoke<void>("bt_fit", { height });
 
 export interface CalEvent {

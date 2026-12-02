@@ -12,7 +12,7 @@ pub fn warm(app: &AppHandle) {
 /// `who` is "bar" or "card". `icon_cx` (bar only): the section's centre along the bar, CSS px.
 #[tauri::command]
 pub async fn media_card_hover(app: AppHandle, who: String, on: bool, icon_cx: f64) {
-    POPUP.hover_event(app, &who, on, icon_cx, 440.0).await;
+    POPUP.hover_event(app, &who, on, icon_cx, 440.0, true).await;
 }
 
 #[tauri::command]

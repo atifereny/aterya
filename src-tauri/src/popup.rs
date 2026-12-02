@@ -214,7 +214,7 @@ impl Popup {
     /// Pointer events of a hover popup. `who` is "bar" (the trigger) or "card" (the popup itself); `icon_cx` (bar only) is
     /// the trigger's centre along the bar, CSS px. Opens after a short intent delay, closes a grace period after the pointer
     /// left both, so it can cross the gap between them.
-    pub async fn hover_event(&'static self, app: AppHandle, who: &str, on: bool, icon_cx: f64, default_h: f64) {
+    pub async fn hover_event(&'static self, app: AppHandle, who: &str, on: bool, icon_cx: f64, default_h: f64, top: bool) {
         const INTENT: Duration = Duration::from_millis(140);
         const GRACE: Duration = Duration::from_millis(320);
         let nap = |d: Duration| async move {
@@ -224,7 +224,7 @@ impl Popup {
         if on && who == "bar" {
             nap(INTENT).await;
             if self.bar_over.load(Ordering::SeqCst) && !self.is_open() {
-                crate::shell::set_anchor(true);
+                crate::shell::set_anchor(top);
                 let _ = self.open_hover(app, icon_cx, default_h).await;
             }
         } else if !on {

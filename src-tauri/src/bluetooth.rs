@@ -19,15 +19,10 @@ use windows::{
 };
 
 const W_CSS: i32 = 340;
-const ABOVE_DOCK_CSS: i32 = 8;
 
-static OPEN: AtomicBool = AtomicBool::new(false);
 /// When the popup last closed: clicking the widget blurs (and so closes) the popup before the click arrives,
 /// so a close a moment ago means this click is the one that closes it.
-static CLOSED_AT: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 /// The content height (CSS px) the page last asked for; the popup opens at that size.
-static LAST_H: AtomicI32 = AtomicI32::new(0);
-static ICON_CX: AtomicI32 = AtomicI32::new(0); // physical px, along the dock
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -222,135 +217,25 @@ pub async fn bt_set_pref(app: AppHandle, id: String, show: bool, icon: String) -
 
 const ICONS: [&str; 9] = ["bluetooth", "headphones", "earbuds", "keyboard", "mouse", "gamepad", "speaker", "phone", "watch"];
 
-// ---- popup window (the same pattern as the volume mixer) ----
+// ---- popup window: opens when the pointer rests on the widget ----
 
-fn ensure(app: &AppHandle) -> Result<WebviewWindow, String> {
-    if let Some(w) = app.get_webview_window("bt") {
-        return Ok(w);
-    }
-    let w = WebviewWindowBuilder::new(app, "bt", WebviewUrl::App("index.html#bt".into()))
-        .title("")
-        .additional_browser_args(crate::BROWSER_ARGS)
-        .transparent(true)
-        .decorations(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .shadow(false)
-        .visible(false)
-        .inner_size(W_CSS as f64, 200.0)
-        .build()
-        .map_err(|e| e.to_string())?;
-    let h = w.hwnd().map_err(|e| e.to_string())?.0 as isize;
-    w.run_on_main_thread(move || {
-        crate::nocaption::apply(h);
-        crate::popup::glass_init(h);
-    })
-    .map_err(|e| e.to_string())?;
-    let app2 = app.clone();
-    w.on_window_event(move |e| {
-        if matches!(e, WindowEvent::Focused(false)) {
-            hide(&app2);
-        }
-    });
-    Ok(w)
-}
+static POPUP: crate::popup::Popup = crate::popup::Popup::new("bt", W_CSS, "bt://open").glass().hover();
 
 /// Builds the (hidden) popup ahead of its first use.
 pub fn warm(app: &AppHandle) {
-    let _ = ensure(app);
+    POPUP.warm(app);
 }
 
-fn hide(app: &AppHandle) {
-    if OPEN.swap(false, Ordering::SeqCst) {
-        *CLOSED_AT.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
-    }
-    let _ = app.emit("bt://open", false);
-    crate::popup::glass_fade_out(app, "bt");
-    let app = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(190));
-        if OPEN.load(Ordering::SeqCst) {
-            return;
-        }
-        let a = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            if let Some(Ok(h)) = a.get_webview_window("bt").map(|w| w.hwnd()) {
-                if !OPEN.load(Ordering::SeqCst) {
-                    unsafe {
-                        let _ = ShowWindow(h, SW_HIDE);
-                    }
-                }
-            }
-        });
-    });
-}
-
-/// Next to the dock, centered on the stored icon position, `height_css` tall.
-fn place(app: &AppHandle, height_css: f64, activate: bool) -> Result<(), String> {
-    let win = ensure(app)?;
-    let me = win.hwnd().map_err(|e| e.to_string())?;
-    let dock = crate::shell::anchor_hwnd();
-    let k = unsafe { GetDpiForWindow(dock) }.max(96) as f64 / 96.0;
-    let px = |v: f64| (v * k).round() as i32;
-    let (w, h) = (px(W_CSS as f64), px(height_css.clamp(120.0, 900.0)));
-    let mut dr = windows::Win32::Foundation::RECT::default();
-    unsafe { GetWindowRect(dock, &mut dr) }.map_err(|e| e.to_string())?;
-    let mon = crate::shell::primary_monitor();
-    let (x, y) = crate::shell::popup_pos(dr, ICON_CX.load(Ordering::SeqCst), (w, h), px(ABOVE_DOCK_CSS as f64), px(8.0), mon);
-    unsafe {
-        let flags = if activate { SWP_SHOWWINDOW } else { SWP_NOACTIVATE };
-        let _ = SetWindowPos(me, Some(HWND_TOPMOST), x, y, w, h, flags);
-        if activate {
-            crate::shell::glass::popup_fade(me, true);
-            let _ = SetForegroundWindow(me);
-        }
-    }
-    Ok(())
-}
-
-/// The widget was clicked. `icon_cx`: its center along the dock in the dock's CSS px.
+/// Pointer over / out of the widget ("bar", on the dock or the top bar: `top`) or the popup ("card").
 #[tauri::command]
-pub async fn bt_toggle(app: AppHandle, icon_cx: f64, height: f64, was_open: bool) -> Result<(), String> {
-    let _ = was_open; // the page's idea of "open" can go stale; the backend knows
-    let just_closed = CLOSED_AT.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(400));
-    if just_closed || OPEN.load(Ordering::SeqCst) {
-        *CLOSED_AT.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        let a = app.clone();
-        return app.run_on_main_thread(move || hide(&a)).map_err(|e| e.to_string());
-    }
-    let mut dr = windows::Win32::Foundation::RECT::default();
-    unsafe { GetWindowRect(crate::shell::anchor_hwnd(), &mut dr) }.map_err(|e| e.to_string())?;
-    ICON_CX.store(crate::shell::along_pos(dr, icon_cx), Ordering::SeqCst);
-    ensure(&app)?;
-    OPEN.store(true, Ordering::SeqCst);
-    let a = app.clone();
-    let height = match LAST_H.load(Ordering::SeqCst) {
-        0 => height,
-        h => h as f64,
-    };
-    app.run_on_main_thread(move || {
-        if place(&a, height, true).is_err() {
-            OPEN.store(false, Ordering::SeqCst);
-        } else {
-            let _ = a.emit("bt://open", true);
-        }
-    })
-    .map_err(|e| e.to_string())
+pub async fn bt_hover(app: AppHandle, who: String, on: bool, icon_cx: f64, top: bool) {
+    POPUP.hover_event(app, &who, on, icon_cx, 260.0, top).await;
 }
 
 /// The page's content changed height.
 #[tauri::command]
 pub async fn bt_fit(app: AppHandle, height: f64) -> Result<(), String> {
-    LAST_H.store(height.round() as i32, Ordering::SeqCst);
-    if !OPEN.load(Ordering::SeqCst) {
-        return Ok(());
-    }
-    let a = app.clone();
-    app.run_on_main_thread(move || {
-        let _ = place(&a, height, false);
-    })
-    .map_err(|e| e.to_string())
+    POPUP.fit(app, height).await
 }
 
 #[cfg(test)]

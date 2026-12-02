@@ -30,7 +30,7 @@ pub fn warm(app: &AppHandle) {
 /// Pointer over / out of the bar's clock ("bar") or the panel ("card"): the panel opens on hover.
 #[tauri::command]
 pub async fn panel_hover(app: AppHandle, who: String, on: bool, icon_cx: f64) {
-    POPUP.hover_event(app, &who, on, icon_cx, 520.0).await;
+    POPUP.hover_event(app, &who, on, icon_cx, 520.0, true).await;
 }
 
 #[tauri::command]
