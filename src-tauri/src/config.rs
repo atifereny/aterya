@@ -271,7 +271,7 @@ mod layout_tests {
     use super::*;
     #[test]
     fn layout_sanitized() {
-        let l = LayoutCfg { order: vec!["clock".into(), "bogus".into(), "clock".into(), "weather".into()], hidden: vec!["x".into(), "tray".into()], dividers: vec!["clock".into(), "nope".into()], top: vec!["clock".into(), "tray".into(), "clock".into()] }.sanitized();
+        let l = LayoutCfg { order: vec!["clock".into(), "bogus".into(), "clock".into(), "weather".into()], hidden: vec!["x".into(), "tray".into()], dividers: vec!["clock".into(), "nope".into()], top: vec!["clock".into(), "apps".into(), "bogus".into(), "clock".into()] }.sanitized();
         assert_eq!(l.dividers, ["clock"]);
         assert_eq!(l.top, ["clock"], "unknown, unsupported and duplicate ids are dropped");
         assert_eq!(l.order[..3], ["apps", "clock", "weather"]);
