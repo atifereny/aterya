@@ -55,6 +55,7 @@ export const EVENTS = {
   tray: "tray://changed",
   media: "media://changed",
   mediaSessions: "media://sessions",
+  mediaCardOpen: "mediacard://open",
   weather: "weather://changed",
   claude: "claude://changed",
   battery: "battery://changed",
@@ -290,6 +291,23 @@ export interface MediaSession {
   playing: boolean;
   icon: string;
 }
+export interface MediaTimeline {
+  positionMs: number;
+  durationMs: number;
+  canSeek: boolean;
+  shuffle: boolean;
+  canShuffle: boolean;
+  /** 0 off, 1 this track, 2 the whole list. */
+  repeat: number;
+  canRepeat: boolean;
+}
+export const mediaTimeline = (id: string) => invoke<MediaTimeline | null>("media_timeline", { id });
+export const mediaSeek = (id: string, ms: number) => invoke<void>("media_seek", { id, ms });
+export const mediaShuffle = (id: string, on: boolean) => invoke<void>("media_shuffle", { id, on });
+export const mediaRepeat = (id: string, mode: number) => invoke<void>("media_repeat", { id, mode });
+export const mediaOpenApp = (id: string) => invoke<boolean>("media_open_app", { id });
+export const mediaCardHover = (who: "bar" | "card", on: boolean, iconCx: number) => invoke<void>("media_card_hover", { who, on, iconCx });
+export const mediaCardFit = (height: number) => invoke<void>("media_card_fit", { height });
 export const mediaSessionControl = (id: string, action: "prev" | "toggle" | "next") => invoke<void>("media_session_control", { id, action });
 export const mediaVolumeGet = (id: string) => invoke<{ volume: number; muted: boolean } | null>("media_volume_get", { id });
 export const mediaVolumeSet = (id: string, value: number) => invoke<boolean>("media_volume_set", { id, value });

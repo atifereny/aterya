@@ -225,7 +225,9 @@ pub struct MediaSession {
 pub fn session_name(id: &str) -> String {
     let base = id.rsplit('!').next().unwrap_or(id);
     let base = base.strip_suffix(".exe").or_else(|| base.strip_suffix(".EXE")).unwrap_or(base);
-    let base = base.rsplit('.').next().unwrap_or(base);
+    // "Helium.DGQAP4FJEXAJXXRGT2WOUEWUQE": an app name and an install hash; the name is the first part.
+    let hashed = base.rsplit('.').next().is_some_and(|l| l.len() >= 20 && l.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()));
+    let base = if hashed { base.split('.').next().unwrap_or(base) } else { base.rsplit('.').next().unwrap_or(base) };
     let mut c = base.chars();
     c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
@@ -290,6 +292,113 @@ fn find_session(id: &str) -> Result<Session, String> {
         }
     }
     Err("session gone".into())
+}
+
+/// Where a session is in its track, and what it can do.
+#[derive(Debug, Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Timeline {
+    pub position_ms: i64,
+    pub duration_ms: i64,
+    pub can_seek: bool,
+    pub shuffle: bool,
+    pub can_shuffle: bool,
+    /// 0 off, 1 this track, 2 the whole list.
+    pub repeat: u8,
+    pub can_repeat: bool,
+}
+
+/// 100 ns ticks between 1601-01-01 (Windows) and 1970-01-01.
+const EPOCH_TICKS: i64 = 116_444_736_000_000_000;
+
+fn now_ticks() -> i64 {
+    let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    EPOCH_TICKS + (d.as_nanos() / 100) as i64
+}
+
+fn read_timeline(s: &Session) -> Timeline {
+    let mut t = Timeline::default();
+    let info = s.GetPlaybackInfo().ok();
+    let playing = info.as_ref().and_then(|i| i.PlaybackStatus().ok()).is_some_and(is_playing);
+    if let Ok(tl) = s.GetTimelineProperties() {
+        let start = tl.StartTime().map_or(0, |d| d.Duration);
+        let end = tl.EndTime().map_or(0, |d| d.Duration);
+        let mut pos = tl.Position().map_or(0, |d| d.Duration);
+        // The app reports its position now and then; a playing track has moved on since.
+        if playing {
+            if let Ok(at) = tl.LastUpdatedTime() {
+                pos += (now_ticks() - at.UniversalTime).max(0);
+            }
+        }
+        let dur = (end - start).max(0);
+        t.duration_ms = dur / 10_000;
+        t.position_ms = (pos - start).clamp(0, dur.max(0)) / 10_000;
+    }
+    if let Some(i) = info {
+        if let Ok(c) = i.Controls() {
+            t.can_seek = c.IsPlaybackPositionEnabled().unwrap_or(false) && t.duration_ms > 0;
+            t.can_shuffle = c.IsShuffleEnabled().unwrap_or(false);
+            t.can_repeat = c.IsRepeatEnabled().unwrap_or(false);
+        }
+        t.shuffle = i.IsShuffleActive().ok().and_then(|r| r.Value().ok()).unwrap_or(false);
+        t.repeat = i.AutoRepeatMode().ok().and_then(|r| r.Value().ok()).map_or(0, |m| m.0 as u8);
+    }
+    t
+}
+
+#[tauri::command]
+pub async fn media_timeline(id: String) -> Option<Timeline> {
+    tauri::async_runtime::spawn_blocking(move || find_session(&id).ok().map(|s| read_timeline(&s))).await.ok().flatten()
+}
+
+#[tauri::command]
+pub async fn media_seek(id: String, ms: i64) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = find_session(&id)?;
+        let start = s.GetTimelineProperties().ok().and_then(|t| t.StartTime().ok()).map_or(0, |d| d.Duration);
+        s.TryChangePlaybackPositionAsync(start + ms.max(0) * 10_000).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn media_shuffle(id: String, on: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        find_session(&id)?.TryChangeShuffleActiveAsync(on).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn media_repeat(id: String, mode: u8) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        find_session(&id)?.TryChangeAutoRepeatModeAsync(windows::Media::MediaPlaybackAutoRepeatMode(i32::from(mode.min(2)))).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Brings the app's window to the front (the exe of its audio session, or of its media session name).
+#[tauri::command]
+pub async fn media_open_app(id: String) -> bool {
+    tauri::async_runtime::spawn_blocking(move || {
+        let key = crate::mixer::source_path(&id).unwrap_or_else(|| id.clone());
+        let Some(g) = crate::apps::tracker::group_state(&key).or_else(|| crate::apps::tracker::group_state(&format!("aumid:{id}"))) else { return false };
+        match g.windows.first() {
+            Some(&h) => {
+                crate::apps::tracker::activate(h);
+                true
+            }
+            None => false,
+        }
+    })
+    .await
+    .unwrap_or(false)
 }
 
 /// Previous, play/pause or next of one app's session.
@@ -413,6 +522,7 @@ mod tests {
         assert_eq!(session_name("chrome.exe"), "Chrome");
         assert_eq!(session_name("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"), "Spotify");
         assert_eq!(session_name("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"), "ZuneMusic");
+        assert_eq!(session_name("Helium.DGQAP4FJEXAJXXRGT2WOUEWUQE"), "Helium");
     }
 
     #[test]

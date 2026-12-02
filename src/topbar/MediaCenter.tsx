@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { EVENTS, mediaMuteSet, mediaSessionControl, mediaVolumeGet, mediaVolumeSet, requestState, useEvent, type MediaSession } from "../lib/ipc";
+import { EVENTS, mediaCardHover, mediaMuteSet, mediaSessionControl, mediaVolumeGet, mediaVolumeSet, requestState, useEvent, type MediaSession } from "../lib/ipc";
 
-const PICK = "aterya.media.pick";
+export const PICK_KEY = "aterya.media.pick";
+const PICK = PICK_KEY;
 
 const Icon = ({ d, fill }: { d: string; fill?: boolean }) => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -9,7 +10,7 @@ const Icon = ({ d, fill }: { d: string; fill?: boolean }) => (
   </svg>
 );
 
-function Speaker({ level }: { level: "mute" | "low" | "high" }) {
+export function Speaker({ level }: { level: "mute" | "low" | "high" }) {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" />
@@ -25,8 +26,14 @@ export function MediaCenter() {
   const [pick, setPick] = useState<string | null>(() => localStorage.getItem(PICK));
   useEffect(() => {
     const t = setTimeout(() => void requestState(), 300);
-    return () => clearTimeout(t);
+    const sync = () => setPick(localStorage.getItem(PICK));
+    window.addEventListener("storage", sync); // the card can pick too
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
+  const root = useRef<HTMLDivElement>(null);
   // The one the user picked (while it is still there), else one that plays, else the first.
   const found = list.find((s) => s.id === pick) ?? list.find((s) => s.playing) ?? list[0];
   // Kept after the last one goes, so the section can fade out with its content instead of blanking first.
@@ -81,7 +88,19 @@ export function MediaCenter() {
   const level = !vol || vol.muted || vol.volume === 0 ? "mute" : vol.volume < 50 ? "low" : "high";
   const shownVol = vol?.muted ? 0 : (vol?.volume ?? 0);
   return (
-    <div className={`tb-media${found ? "" : " off"}`} onMouseEnter={() => (hover.current = true)} onMouseLeave={() => (hover.current = false)}>
+    <div
+      ref={root}
+      className={`tb-media${found ? "" : " off"}`}
+      onMouseEnter={() => {
+        hover.current = true;
+        const r = root.current!.getBoundingClientRect();
+        void mediaCardHover("bar", true, r.left + r.width / 2);
+      }}
+      onMouseLeave={() => {
+        hover.current = false;
+        void mediaCardHover("bar", false, 0);
+      }}
+    >
       {list.length > 1 && (
         <div className="tbm-chips">
           {list.map((s) => (

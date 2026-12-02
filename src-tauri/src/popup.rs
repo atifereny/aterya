@@ -10,6 +10,7 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const ABOVE_DOCK_CSS: f64 = 8.0;
+const SET_FLAGS_NONE: SET_WINDOW_POS_FLAGS = SET_WINDOW_POS_FLAGS(0);
 
 /// Gives a popup window that manages itself (outside `Popup`) the glass. Main thread, once, after the window exists.
 pub fn glass_init(hwnd: isize) {
@@ -40,6 +41,8 @@ pub struct Popup {
     closed_at: Mutex<Option<Instant>>,
     /// Blurred glass behind the page, like the dock.
     glass: bool,
+    /// Opened by hovering (not by a click): shown without taking the focus, so it does not close on a blur.
+    hover: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -47,7 +50,13 @@ struct Open(bool);
 
 impl Popup {
     pub const fn new(label: &'static str, width_css: i32, open_event: &'static str) -> Self {
-        Self { label, width_css, open_event, open: AtomicBool::new(false), last_h: AtomicI32::new(0), icon: AtomicI32::new(0), closed_at: Mutex::new(None), glass: false }
+        Self { label, width_css, open_event, open: AtomicBool::new(false), last_h: AtomicI32::new(0), icon: AtomicI32::new(0), closed_at: Mutex::new(None), glass: false, hover: false }
+    }
+
+    /// This popup opens on hover and never takes the focus.
+    pub const fn hover(mut self) -> Self {
+        self.hover = true;
+        self
     }
 
     /// This popup gets the dock's glass behind its page.
@@ -69,14 +78,24 @@ impl Popup {
             .skip_taskbar(true)
             .resizable(false)
             .shadow(false)
+            .focusable(!self.hover)
             .visible(false)
             .inner_size(self.width_css as f64, 300.0)
             .build()
             .map_err(|e| e.to_string())?;
         let h = w.hwnd().map_err(|e| e.to_string())?.0 as isize;
         let glass = self.glass;
+        let hover = self.hover;
         w.run_on_main_thread(move || {
             crate::nocaption::apply(h);
+            if hover {
+                // Clicks reach the page, but the window never becomes the active one.
+                unsafe {
+                    let hw = windows::Win32::Foundation::HWND(h as *mut _);
+                    let ex = GetWindowLongPtrW(hw, GWL_EXSTYLE);
+                    SetWindowLongPtrW(hw, GWL_EXSTYLE, ex | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize);
+                }
+            }
             if glass {
                 glass_init(h);
             }
@@ -140,16 +159,22 @@ impl Popup {
         let mut dr = RECT::default();
         unsafe { GetWindowRect(dock, &mut dr) }.map_err(|e| e.to_string())?;
         let mon = crate::shell::primary_monitor();
-        let (x, y) = crate::shell::popup_pos(dr, self.icon.load(Ordering::SeqCst), (w, h), px(ABOVE_DOCK_CSS), px(8.0), mon);
+        let (x, y) = crate::shell::popup_pos(dr, self.icon.load(Ordering::SeqCst), (w, h), px(if self.hover { 3.0 } else { ABOVE_DOCK_CSS }), px(8.0), mon);
         unsafe {
-            let flags = if activate { SWP_SHOWWINDOW } else { SWP_NOACTIVATE };
+            let flags = if activate { SWP_SHOWWINDOW | if self.hover { SWP_NOACTIVATE } else { SET_FLAGS_NONE } } else { SWP_NOACTIVATE };
             let _ = SetWindowPos(me, Some(HWND_TOPMOST), x, y, w, h, flags);
             if activate {
                 if self.glass {
                     crate::shell::glass::popup_fade(me, true);
                 }
-                let _ = SetForegroundWindow(me);
+                if !self.hover {
+                    let _ = SetForegroundWindow(me);
+                }
             }
+        }
+        if activate && self.hover {
+            // Without the focus the page would otherwise stop painting frames (its open animation freezes).
+            let _ = win.show();
         }
         Ok(())
     }
@@ -175,6 +200,31 @@ impl Popup {
         app.run_on_main_thread(move || {
             if let Err(e) = self.place(&a, height, true) {
                 log::warn!("[popup] {} place failed: {e}", self.label);
+                self.open.store(false, Ordering::SeqCst);
+            } else {
+                let _ = a.emit(self.open_event, true);
+            }
+        })
+        .map_err(|e| e.to_string())
+    }
+
+    /// Opens a hover popup at `icon_cx` (CSS px along the bar the pointer is on) unless it is already open.
+    pub async fn open_hover(&'static self, app: AppHandle, icon_cx: f64, default_h: f64) -> Result<(), String> {
+        if self.is_open() {
+            return Ok(());
+        }
+        let mut dr = RECT::default();
+        unsafe { GetWindowRect(crate::shell::anchor_hwnd(), &mut dr) }.map_err(|e| e.to_string())?;
+        self.icon.store(crate::shell::along_pos(dr, icon_cx), Ordering::SeqCst);
+        self.ensure(&app)?;
+        self.open.store(true, Ordering::SeqCst);
+        let height = match self.last_h.load(Ordering::SeqCst) {
+            0 => default_h,
+            h => h as f64,
+        };
+        let a = app.clone();
+        app.run_on_main_thread(move || {
+            if self.place(&a, height, true).is_err() {
                 self.open.store(false, Ordering::SeqCst);
             } else {
                 let _ = a.emit(self.open_event, true);

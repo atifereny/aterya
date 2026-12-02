@@ -11,9 +11,10 @@ import { LangPopup } from "./lang/LangPopup";
 import { Tip } from "./tip/Tip";
 import { TopBar } from "./topbar/TopBar";
 import { PanelPopup } from "./panel/PanelPopup";
+import { MediaCard } from "./topbar/MediaCard";
 import { Note } from "./notes/Note";
 import "./styles/glass.css";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>{location.hash === "#preview" ? <Preview /> : location.hash === "#mixer" ? <Mixer /> : location.hash === "#bt" ? <BtPopup /> : location.hash === "#cal" ? <CalPopup /> : location.hash === "#settings" ? <Settings /> : location.hash === "#lang" ? <LangPopup /> : location.hash === "#tip" ? <Tip /> : location.hash === "#topbar" ? <TopBar /> : location.hash === "#panel" ? <PanelPopup /> : location.hash.startsWith("#note=") ? <Note /> : location.hash.startsWith("#float=") ? <Float /> : <App />}</React.StrictMode>,
+  <React.StrictMode>{location.hash === "#preview" ? <Preview /> : location.hash === "#mixer" ? <Mixer /> : location.hash === "#bt" ? <BtPopup /> : location.hash === "#cal" ? <CalPopup /> : location.hash === "#settings" ? <Settings /> : location.hash === "#lang" ? <LangPopup /> : location.hash === "#tip" ? <Tip /> : location.hash === "#topbar" ? <TopBar /> : location.hash === "#panel" ? <PanelPopup /> : location.hash === "#mediacard" ? <MediaCard /> : location.hash.startsWith("#note=") ? <Note /> : location.hash.startsWith("#float=") ? <Float /> : <App />}</React.StrictMode>,
 );
