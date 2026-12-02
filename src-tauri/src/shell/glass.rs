@@ -181,6 +181,24 @@ unsafe extern "system" fn popup_subclass(hwnd: HWND, msg: u32, wp: WPARAM, lp: L
     r
 }
 
+/// Fades a popup's blur in or out on the compositor (the page fades itself with CSS; both take `FADE_MS`). Main thread only.
+pub fn popup_fade(hwnd: HWND, show: bool) {
+    const FADE_MS: i64 = if true { 200 } else { 0 };
+    POPUPS.with_borrow(|m| {
+        let Some(b) = m.get(&(hwnd.0 as isize)) else { return };
+        let go = || -> windows::core::Result<()> {
+            let anim = b.visual.Compositor()?.CreateScalarKeyFrameAnimation()?;
+            anim.InsertKeyFrame(1.0, if show { 1.0 } else { 0.0 })?;
+            anim.SetDuration(windows::Foundation::TimeSpan { Duration: FADE_MS * 10_000 })?;
+            if show {
+                b.visual.SetOpacity(0.0)?;
+            }
+            b.visual.StartAnimation(&windows::core::HSTRING::from("Opacity"), &anim)
+        };
+        let _ = go();
+    });
+}
+
 /// Puts the dock's blurred glass behind a popup's page (the page paints its tint and border over it). `fill` is the
 /// theme's opacity (0 = clear), `radius_css` the page's corner radius. Returns whether the blur is on. Main thread only.
 pub fn apply_popup(hwnd: HWND, fill: f32, radius_css: f64) -> bool {
@@ -190,7 +208,7 @@ pub fn apply_popup(hwnd: HWND, fill: f32, radius_css: f64) -> bool {
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, &on as *const _ as _, 4);
         match create_backdrop(hwnd, false) {
             Ok(b) => {
-                let _ = b.visual.SetOpacity(1.0); // popups show the full blur; the page's own tint follows the theme
+                let _ = b.visual.SetOpacity(0.0); // faded in when the popup opens (`popup_fade`)
                 let _ = b.visual.SetIsVisible(transparency_enabled() && fill >= 0.01);
                 POPUPS.with_borrow_mut(|m| m.insert(hwnd.0 as isize, b));
                 let _ = SetWindowSubclass(hwnd, Some(popup_subclass), 2, (radius_css as f32).to_bits() as usize);

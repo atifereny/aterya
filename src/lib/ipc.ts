@@ -254,6 +254,7 @@ export interface Settings {
   dockGap: number;
   dockAutohide: boolean;
   topbar: boolean;
+  panelOpacity: number;
   hoverLift: boolean;
   clockDate: boolean;
   batPrefs: Record<string, boolean>;
@@ -274,6 +275,7 @@ export const setHoverLift = (on: boolean) => invoke<void>("set_hover_lift", { on
 export const setAutohide = (on: boolean) => invoke<void>("set_autohide", { on });
 export const glassBlur = () => invoke<boolean>("glass_blur");
 export const setAnchor = (top: boolean) => invoke<void>("set_anchor", { top });
+export const setPanelOpacity = (value: number) => invoke<void>("set_panel_opacity", { value });
 export const setTopbar = (on: boolean) => invoke<void>("set_topbar", { on });
 export type MonitorInfo = { device: string; id: string; x: number; y: number; width: number; height: number; primary: boolean; num: number };
 export const setMonitorOrder = (order: string[]) => invoke<void>("set_monitor_order", { order });

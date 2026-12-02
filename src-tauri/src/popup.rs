@@ -92,6 +92,12 @@ impl Popup {
             *self.closed_at.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
         }
         let _ = app.emit(self.open_event, Open(false).0);
+        if self.glass {
+            if let Some(Ok(h)) = app.get_webview_window(self.label).map(|w| w.hwnd()) {
+                let hv = h.0 as isize;
+                let _ = app.run_on_main_thread(move || crate::shell::glass::popup_fade(windows::Win32::Foundation::HWND(hv as *mut _), false));
+            }
+        }
         let app = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(190)); // the page fades out first
@@ -126,6 +132,9 @@ impl Popup {
             let flags = if activate { SWP_SHOWWINDOW } else { SWP_NOACTIVATE };
             let _ = SetWindowPos(me, Some(HWND_TOPMOST), x, y, w, h, flags);
             if activate {
+                if self.glass {
+                    crate::shell::glass::popup_fade(me, true);
+                }
                 let _ = SetForegroundWindow(me);
             }
         }

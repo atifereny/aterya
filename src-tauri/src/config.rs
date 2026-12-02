@@ -202,6 +202,8 @@ pub struct Config {
     pub dock_autohide: bool,
     /// Second AppBar along the top of the dock's screen (see `shell::topbar`).
     pub topbar: bool,
+    /// Tint strength of the top bar's panel, 0.0..=1.0; missing means 0.3.
+    pub panel_opacity: Option<f64>,
     /// App icons lift and grow under the pointer; missing means on.
     pub hover_lift: Option<bool>,
     /// The clock widget shows the date next to the time; missing means yes.
