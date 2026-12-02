@@ -89,6 +89,34 @@ pub(crate) fn edge_top() -> bool {
     edge() == Edge::Top
 }
 
+/// The bar the user last pointed at: popups open from it. False: the dock; true: the top bar (while it exists).
+static ANCHOR_TOP: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn anchor_top() -> bool {
+    ANCHOR_TOP.load(Ordering::Relaxed) && topbar::hwnd().0 as isize != 0
+}
+
+/// Edge of the bar popups open from: always the top for the top bar, else the dock's.
+fn anchor_edge() -> Edge {
+    if anchor_top() { Edge::Top } else { edge() }
+}
+
+/// The window popups open from.
+pub(crate) fn anchor_hwnd() -> HWND {
+    if anchor_top() { topbar::hwnd() } else { dock_hwnd() }
+}
+
+/// Whether the bar popups open from runs top to bottom.
+pub(crate) fn popup_vertical() -> bool {
+    matches!(anchor_edge(), Edge::Left | Edge::Right)
+}
+
+/// A bar page tells which bar the pointer is on, so popups open from the right one.
+#[tauri::command]
+pub fn set_anchor(top: bool) {
+    ANCHOR_TOP.store(top, Ordering::Relaxed);
+}
+
 /// A dock on the left or right edge runs top to bottom.
 pub(crate) fn vertical() -> bool {
     matches!(edge(), Edge::Left | Edge::Right)
@@ -107,16 +135,16 @@ pub(crate) fn edge_rect(mon: RECT, thick: i32) -> RECT {
 /// Where an icon sits along the dock (physical px): `c` is its center in the dock page's CSS px along the
 /// dock's own axis (x for a horizontal dock, y for a vertical one).
 pub(crate) fn along_pos(dock: RECT, c: f64) -> i32 {
-    (if vertical() { dock.top } else { dock.left }) + (c * dock_k()).round() as i32
+    (if popup_vertical() { dock.top } else { dock.left }) + (c * anchor_k()).round() as i32
 }
 
 /// Top-left of a `w` x `h` popup opening `gap` px clear of the dock window `dock`, on the side facing the
 /// screen's middle, centered on `along` (physical px along the dock) and kept `margin` px inside `mon`.
 pub(crate) fn popup_pos(dock: RECT, along: i32, (w, h): (i32, i32), gap: i32, margin: i32, mon: RECT) -> (i32, i32) {
-    match edge() {
+    match anchor_edge() {
         Edge::Bottom | Edge::Top => {
             let x = (along - w / 2).min(mon.right - w - margin).max(mon.left + margin);
-            let y = if edge_top() { (dock.bottom + gap).min(mon.bottom - h) } else { (dock.top - gap - h).max(mon.top) };
+            let y = if anchor_edge() == Edge::Top { (dock.bottom + gap).min(mon.bottom - h) } else { (dock.top - gap - h).max(mon.top) };
             (x, y)
         }
         side => {
@@ -137,6 +165,11 @@ pub(crate) fn zoom() -> f64 {
 /// Physical px per CSS px of the dock page (DPI and the dock's own zoom).
 pub(crate) fn dock_k() -> f64 {
     unsafe { GetDpiForWindow(dock_hwnd()) }.max(96) as f64 / 96.0 * zoom()
+}
+
+/// Same for the bar popups open from (the top bar's page is never zoomed).
+pub(crate) fn anchor_k() -> f64 {
+    if anchor_top() { unsafe { GetDpiForWindow(topbar::hwnd()) }.max(96) as f64 / 96.0 } else { dock_k() }
 }
 
 fn main_window(app: &tauri::AppHandle) -> tauri::Result<WebviewWindow> {

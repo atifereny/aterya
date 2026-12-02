@@ -201,7 +201,7 @@ fn hide(app: &AppHandle) {
 fn place(app: &AppHandle, rows: usize, activate: bool) -> Result<(), String> {
     let win = ensure(app)?;
     let me = win.hwnd().map_err(|e| e.to_string())?;
-    let dock = crate::shell::dock_hwnd();
+    let dock = crate::shell::anchor_hwnd();
     let k = unsafe { GetDpiForWindow(dock) }.max(96) as f64 / 96.0;
     let px = |v: i32| (v as f64 * k).round() as i32;
     let (w, h) = (px(W_CSS), px(HEAD_CSS + ROW_CSS * rows.min(MAX_ROWS) as i32));
@@ -227,11 +227,11 @@ pub async fn mixer_toggle(app: AppHandle, icon_cx: f64, rows: usize, was_open: b
         let a = app.clone();
         return app.run_on_main_thread(move || hide(&a)).map_err(|e| e.to_string());
     }
-    let dock = crate::shell::dock_hwnd();
+    let dock = crate::shell::anchor_hwnd();
     let k = unsafe { GetDpiForWindow(dock) }.max(96) as f64 / 96.0;
     let mut dr = RECT::default();
     unsafe { GetWindowRect(dock, &mut dr) }.map_err(|e| e.to_string())?;
-    ICON_CX.store(dr.left + (icon_cx * crate::shell::dock_k()).round() as i32, Ordering::SeqCst);
+    ICON_CX.store(dr.left + (icon_cx * crate::shell::anchor_k()).round() as i32, Ordering::SeqCst);
     ensure(&app)?; // build off the main thread: creating a window from inside a main-thread closure deadlocks
     OPEN.store(true, Ordering::SeqCst);
     let a = app.clone();

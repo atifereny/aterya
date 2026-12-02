@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { EVENTS, openSettings, requestState, setPillBounds, useSettings } from "./lib/ipc";
+import { EVENTS, openSettings, requestState, setAnchor, setPillBounds, useSettings } from "./lib/ipc";
 import { WIDGET_INFO } from "./lib/widgets";
 import { AppRow } from "./apps/AppRow";
 import { Zoom } from "./lib/Zoom";
@@ -68,6 +68,16 @@ export default function App() {
     const t = setTimeout(() => void requestState(), 150);
     return () => clearTimeout(t);
   }, [shownKey]);
+  useEffect(() => {
+    // Popups open from the bar the pointer was last on.
+    const f = () => void setAnchor(false);
+    document.documentElement.addEventListener("mouseenter", f);
+    document.addEventListener("pointerdown", f);
+    return () => {
+      document.documentElement.removeEventListener("mouseenter", f);
+      document.removeEventListener("pointerdown", f);
+    };
+  }, []);
   useEffect(() => {
     if (!settings) return;
     document.documentElement.dataset.theme = settings.theme.preset;

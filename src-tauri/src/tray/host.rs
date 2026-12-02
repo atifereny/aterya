@@ -118,8 +118,8 @@ fn flyout_spot(x: i32, y: i32, w: i32, ht: i32) -> (i32, i32) {
     use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
     // The page's y is unreliable (window.screenY); the dock window's own rect is exact.
     let mut dr = RECT::default();
-    let at = if unsafe { GetWindowRect(crate::shell::dock_hwnd(), &mut dr) }.is_ok() { dr } else { RECT { top: y, bottom: y, ..dr } };
-    let along = if crate::shell::vertical() { y } else { x };
+    let at = if unsafe { GetWindowRect(crate::shell::anchor_hwnd(), &mut dr) }.is_ok() { dr } else { RECT { top: y, bottom: y, ..dr } };
+    let along = if crate::shell::popup_vertical() { y } else { x };
     crate::shell::popup_pos(at, along, (w, ht), 12, 0, crate::shell::primary_monitor())
 }
 

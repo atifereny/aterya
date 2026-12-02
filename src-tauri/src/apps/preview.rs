@@ -222,7 +222,7 @@ fn show(app: &AppHandle, group: &str, icon_cx: f64) -> Result<(), String> {
     spawn_key_watch(app.clone());
     let win = ensure(app)?;
     let me = win.hwnd().map_err(|e| e.to_string())?;
-    let dock = crate::shell::dock_hwnd();
+    let dock = crate::shell::anchor_hwnd();
     let dpi = unsafe { GetDpiForWindow(dock) }.max(96);
     let k = dpi as f64 / 96.0;
     let px = |v: i32| (v as f64 * k).round() as i32;

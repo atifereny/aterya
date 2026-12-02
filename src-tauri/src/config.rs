@@ -50,8 +50,8 @@ pub struct LayoutCfg {
     pub top: Vec<String>,
 }
 
-/// Widgets the top bar can show, in the order the settings offer them.
-pub const TOP_WIDGETS: [&str; 6] = ["netspeed", "cpuring", "gpuring", "memory", "batteryring", "clock"];
+/// Widgets the top bar can show: every widget except the app row.
+pub const TOP_WIDGETS: [&str; 26] = ["nowplaying", "weather", "claude", "batteries", "tray", "system", "clock", "screentime", "topcpu", "topram", "brightness", "notifications", "showdesktop", "batteryring", "cpuring", "gpuring", "memory", "storage", "netspeed", "keyboardlang", "microphone", "recyclebin", "stickynotes", "clipboard", "bluetooth", "calendar"];
 /// What the top bar shows when it is switched on for the first time.
 pub const TOP_DEFAULT: [&str; 5] = ["netspeed", "cpuring", "gpuring", "memory", "clock"];
 

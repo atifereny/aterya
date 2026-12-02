@@ -50,10 +50,10 @@ pub fn warm(app: &AppHandle) {
 #[tauri::command]
 pub async fn tip_show(app: AppHandle, text: String, sub: String, icon: String, icon_cx: f64) -> Result<(), String> {
     ensure(&app)?;
-    let dock = crate::shell::dock_hwnd();
+    let dock = crate::shell::anchor_hwnd();
     let mut dr = RECT::default();
     unsafe { GetWindowRect(dock, &mut dr) }.map_err(|e| e.to_string())?;
-    ICON_CX.store(dr.left + (icon_cx * crate::shell::dock_k()).round() as i32, Ordering::SeqCst);
+    ICON_CX.store(dr.left + (icon_cx * crate::shell::anchor_k()).round() as i32, Ordering::SeqCst);
     app.emit_to("tip", "tip://show", serde_json::json!({ "text": text, "sub": sub, "icon": icon })).map_err(|e| e.to_string())
 }
 
@@ -63,7 +63,7 @@ pub async fn tip_ready(app: AppHandle, width: f64, height: f64) -> Result<(), St
     let a = app.clone();
     app.run_on_main_thread(move || {
         let Some(Ok(me)) = a.get_webview_window("tip").map(|w| w.hwnd()) else { return };
-        let dock = crate::shell::dock_hwnd();
+        let dock = crate::shell::anchor_hwnd();
         let k = unsafe { GetDpiForWindow(dock) }.max(96) as f64 / 96.0;
         let (w, h) = ((width * k).ceil() as i32, (height * k).ceil() as i32);
         let mut dr = RECT::default();

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { EVENTS, batteryGet, openNotifications, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
+import { EVENTS, batteryGet, setAnchor, openNotifications, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
+import { applyLook } from "../lib/look";
+import { WIDGET_INFO } from "../lib/widgets";
 import { formatClock } from "../lib/clock";
 import { useSensors } from "../widgets/Rings";
 import { useNow } from "../widgets/Clock";
@@ -76,7 +78,8 @@ function Item({ id }: { id: WidgetId }) {
       </span>
     );
   }
-  return null;
+  // Every other widget: the dock's own tile, scaled down to fit the bar.
+  return <div className="tb-scaled">{WIDGET_INFO[id].render()}</div>;
 }
 
 /** The top bar window. Left: icon and name of the app in front (the last one stays while none is, e.g. on the desktop). */
@@ -90,9 +93,14 @@ export function TopBar() {
     const t = setTimeout(() => void requestState(), 300); // the app list was sent before this page was listening
     return () => clearTimeout(t);
   }, []);
+  useEffect(() => {
+    if (!settings) return;
+    document.documentElement.dataset.theme = settings.theme.preset;
+    applyLook(settings);
+  }, [settings]);
   const a = last.current;
   return (
-    <div className="topbar">
+    <div className="topbar" onMouseEnter={() => void setAnchor(true)} onPointerDown={() => void setAnchor(true)}>
       {a && (
         <div className="tb-app" key={a.id}>
           {a.iconDataUrl && <img src={a.iconDataUrl} width={16} height={16} alt="" draggable={false} />}

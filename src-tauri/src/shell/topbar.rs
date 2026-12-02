@@ -20,6 +20,11 @@ static HWND_BAR: AtomicIsize = AtomicIsize::new(0);
 static PLACED: Mutex<Option<(RECT, u32)>> = Mutex::new(None);
 static PLACING: AtomicBool = AtomicBool::new(false);
 
+/// The bar window, or null while there is none.
+pub fn hwnd() -> HWND {
+    HWND(HWND_BAR.load(Ordering::SeqCst) as *mut _)
+}
+
 /// Whether the bar should exist for this config: switched on, and the dock is not on the top edge.
 pub fn wanted(cfg: &crate::config::Config) -> bool {
     cfg.topbar && crate::settings::edge_name(cfg) != "top"

@@ -577,3 +577,5 @@ html:has(.topbar), html:has(.topbar) body, html:has(.topbar) #root { background:
 .tb-stat em { font-style: normal; font-size: 10px; opacity: 0.65; letter-spacing: 0.02em; }
 .tb-stat b { font-weight: 600; }
 .tb-clock { cursor: pointer; white-space: nowrap; }
+.tb-scaled { zoom: 0.55; display: flex; align-items: center; }
+.tb-scaled .tile { margin: 0; }

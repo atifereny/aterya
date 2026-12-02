@@ -98,7 +98,7 @@ impl Popup {
     fn place(&'static self, app: &AppHandle, height_css: f64, activate: bool) -> Result<(), String> {
         let win = self.ensure(app)?;
         let me = win.hwnd().map_err(|e| e.to_string())?;
-        let dock = crate::shell::dock_hwnd();
+        let dock = crate::shell::anchor_hwnd();
         let k = unsafe { GetDpiForWindow(dock) }.max(96) as f64 / 96.0;
         let px = |v: f64| (v * k).round() as i32;
         let (w, h) = (px(self.width_css as f64), px(height_css.clamp(120.0, 1100.0)));
@@ -125,7 +125,7 @@ impl Popup {
             return app.run_on_main_thread(move || self.hide(&a)).map_err(|e| e.to_string());
         }
         let mut dr = RECT::default();
-        unsafe { GetWindowRect(crate::shell::dock_hwnd(), &mut dr) }.map_err(|e| e.to_string())?;
+        unsafe { GetWindowRect(crate::shell::anchor_hwnd(), &mut dr) }.map_err(|e| e.to_string())?;
         self.icon.store(crate::shell::along_pos(dr, icon_cx), Ordering::SeqCst);
         self.ensure(&app)?; // build off the main thread: creating a window from inside a main-thread closure deadlocks
         self.open.store(true, Ordering::SeqCst);

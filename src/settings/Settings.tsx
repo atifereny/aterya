@@ -237,7 +237,7 @@ function Order({ layout, topbar, floating, layout_scales, dividerWidth }: { layo
 }
 
 /** Widgets the top bar can show (the backend's `TOP_WIDGETS`). */
-const TOP_IDS: WidgetId[] = ["netspeed", "cpuring", "gpuring", "memory", "batteryring", "clock"];
+const TOP_IDS: WidgetId[] = (Object.keys(WIDGET_INFO) as WidgetId[]).filter((id) => id !== "apps");
 
 function Catalog({ layout, topbar, floating, goDesktop, scales, brightnessLayout, clockDate, batPrefs }: { layout: LayoutCfg; topbar: boolean; floating: FloatCfg[]; goDesktop: () => void; scales: Cfg["scales"]; brightnessLayout: Cfg["brightnessLayout"]; clockDate: boolean; batPrefs: Cfg["batPrefs"] }) {
   // On means "somewhere on screen": a newly enabled widget goes to the desktop, and "Çubuğa ekle" moves it into the dock.

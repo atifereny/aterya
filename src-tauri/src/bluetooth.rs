@@ -285,7 +285,7 @@ fn hide(app: &AppHandle) {
 fn place(app: &AppHandle, height_css: f64, activate: bool) -> Result<(), String> {
     let win = ensure(app)?;
     let me = win.hwnd().map_err(|e| e.to_string())?;
-    let dock = crate::shell::dock_hwnd();
+    let dock = crate::shell::anchor_hwnd();
     let k = unsafe { GetDpiForWindow(dock) }.max(96) as f64 / 96.0;
     let px = |v: f64| (v * k).round() as i32;
     let (w, h) = (px(W_CSS as f64), px(height_css.clamp(120.0, 900.0)));
@@ -314,7 +314,7 @@ pub async fn bt_toggle(app: AppHandle, icon_cx: f64, height: f64, was_open: bool
         return app.run_on_main_thread(move || hide(&a)).map_err(|e| e.to_string());
     }
     let mut dr = windows::Win32::Foundation::RECT::default();
-    unsafe { GetWindowRect(crate::shell::dock_hwnd(), &mut dr) }.map_err(|e| e.to_string())?;
+    unsafe { GetWindowRect(crate::shell::anchor_hwnd(), &mut dr) }.map_err(|e| e.to_string())?;
     ICON_CX.store(crate::shell::along_pos(dr, icon_cx), Ordering::SeqCst);
     ensure(&app)?;
     OPEN.store(true, Ordering::SeqCst);
