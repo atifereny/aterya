@@ -329,6 +329,49 @@ fn hwinfo_running() -> bool {
     }
 }
 
+/// `ini` with HWiNFO's Shared Memory Support switched on, or None when it already is. HWiNFO's free version switches
+/// that setting off itself after its 12 hours, so a plain restart would bring it back with nothing shared.
+fn with_shared_memory(ini: &str) -> Option<String> {
+    let nl = if ini.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = ini.lines().map(str::to_string).collect();
+    let is_key = |l: &str| l.trim_start().to_ascii_lowercase().starts_with("sensorssm=");
+    match lines.iter().position(|l| is_key(l)) {
+        Some(i) if lines[i].trim().eq_ignore_ascii_case("SensorsSM=1") => return None,
+        Some(i) => lines[i] = "SensorsSM=1".into(),
+        None => match lines.iter().position(|l| l.trim().eq_ignore_ascii_case("[settings]")) {
+            Some(i) => lines.insert(i + 1, "SensorsSM=1".into()),
+            None => lines.push("SensorsSM=1".into()),
+        },
+    }
+    Some(lines.join(nl) + nl)
+}
+
+/// Where the user's HWiNFO keeps its settings: next to the program their `HWiNFO` scheduled task starts.
+fn hwinfo_ini() -> Option<std::path::PathBuf> {
+    use std::os::windows::process::CommandExt;
+    static PATH: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        let o = std::process::Command::new("schtasks").args(["/query", "/tn", "HWiNFO", "/xml"]).creation_flags(0x0800_0000).output().ok()?;
+        let xml: String = String::from_utf8_lossy(&o.stdout).chars().filter(|&c| c != '\0').collect();
+        let cmd = xml.split("<Command>").nth(1)?.split("</Command>").next()?.trim().trim_matches('"').to_string();
+        let dir = std::path::Path::new(&cmd).parent()?.to_path_buf();
+        let ini = dir.join("HWiNFO64.INI");
+        ini.exists().then_some(ini)
+    })
+    .clone()
+}
+
+fn ensure_shared_memory() {
+    let Some(path) = hwinfo_ini() else { return };
+    let Ok(text) = std::fs::read_to_string(&path) else { return };
+    if let Some(new) = with_shared_memory(&text) {
+        match std::fs::write(&path, new) {
+            Ok(()) => log::info!("[sensors] HWiNFO Shared Memory Support was off, switched on in {}", path.display()),
+            Err(e) => log::warn!("[sensors] cannot switch HWiNFO Shared Memory Support on in {}: {e}", path.display()),
+        }
+    }
+}
+
 /// When HWiNFO was last restarted (by the user's button or by the automatic rule): the rule waits for it.
 static RESTARTED: Mutex<Option<Instant>> = Mutex::new(None);
 
@@ -337,6 +380,7 @@ static RESTARTED: Mutex<Option<Instant>> = Mutex::new(None);
 fn run_restart_task() -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     let before = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }.0 as isize;
+    ensure_shared_memory(); // the task closes HWiNFO without letting it save, so what is on disk is what it starts with
     let o = std::process::Command::new("schtasks").args(["/run", "/tn", "HWiNFOYenile"]).creation_flags(0x0800_0000).output().map_err(|e| e.to_string())?;
     if o.status.success() {
         *RESTARTED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
@@ -521,5 +565,13 @@ mod tests {
         let mut n = state(false, false, true, 900);
         n.no_data_tries = 3;
         assert_eq!(restart_reason(&n), None, "a program that runs but shares nothing is restarted three times at most");
+    }
+
+    #[test]
+    fn shared_memory_setting_is_put_back() {
+        assert_eq!(with_shared_memory("[Settings]\r\nTheme=2\r\n").as_deref(), Some("[Settings]\r\nSensorsSM=1\r\nTheme=2\r\n"));
+        assert_eq!(with_shared_memory("[Settings]\nSensorsSM=0\nTheme=2\n").as_deref(), Some("[Settings]\nSensorsSM=1\nTheme=2\n"));
+        assert_eq!(with_shared_memory("[Settings]\nSensorsSM=1\n"), None);
+        assert_eq!(with_shared_memory("Theme=2").as_deref(), Some("Theme=2\nSensorsSM=1\n"));
     }
 }

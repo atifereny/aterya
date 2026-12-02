@@ -71,6 +71,14 @@ fn flyout_window(visible_only: bool) -> Option<windows::Win32::Foundation::HWND>
     (!visible_only || unsafe { IsWindowVisible(h) }.as_bool()).then_some(h)
 }
 
+/// Window class of the window that has the keyboard focus.
+fn foreground_class() -> String {
+    use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
+    let mut buf = [0u16; 128];
+    let n = unsafe { GetClassNameW(GetForegroundWindow(), &mut buf) } as usize;
+    String::from_utf16_lossy(&buf[..n])
+}
+
 /// Windows shows a small "show/hide hidden icons" tooltip at the hidden taskbar's chevron
 /// (bottom-right corner), far from the dock. Hide it.
 fn hide_stray_tooltip() {
@@ -150,6 +158,7 @@ fn reposition_flyout(app: &AppHandle, x: i32, y: i32) {
 /// Win+B focuses the tray's "Show hidden icons" button; Enter opens the flyout.
 #[tauri::command]
 pub async fn open_tray_overflow(app: AppHandle, x: i32, y: i32, was_open: bool) -> Result<(), String> {
+    log::info!("[tray] button pressed (was_open={was_open})");
     // The flyout closes itself on an outside click, so "open" is judged at pointer-down (was_open).
     if was_open {
         tauri::async_runtime::spawn_blocking(|| {
@@ -185,10 +194,43 @@ pub async fn open_tray_overflow(app: AppHandle, x: i32, y: i32, was_open: bool) 
         // take the foreground with the dock first.
         crate::apps::tracker::activate(crate::shell::dock_hwnd().0 as isize);
         std::thread::sleep(std::time::Duration::from_millis(60));
-        send(&[key(VK_LWIN, false), key(VK_B, false), key(VK_B, true), key(VK_LWIN, true)]);
-        std::thread::sleep(std::time::Duration::from_millis(250));
-        send(&[key(VK_RETURN, false), key(VK_RETURN, true)]);
-        reposition_flyout(&app, x, y);
+        // Win+B puts the focus on the taskbar's hidden-icons button; only then does Enter open the flyout. If the B is
+        // lost (Explorer not ready right after sign-in, input dropped), Windows treats the Win key as a tap and opens
+        // Start, and a blind Enter would then press its first item. So Enter waits for the taskbar to have the
+        // focus, and a Start menu that opened by mistake is closed again before one more try.
+        let mut ready = false;
+        for attempt in 0..2 {
+            if attempt > 0 {
+                log::warn!("[tray] Win+B did not reach the taskbar (foreground: {}), trying again", foreground_class());
+                if foreground_class() == "Windows.UI.Core.CoreWindow" {
+                    send(&[key(VK_ESCAPE, false), key(VK_ESCAPE, true)]); // the Start menu opened by the lone Win key
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                }
+                crate::apps::tracker::activate(crate::shell::dock_hwnd().0 as isize);
+                std::thread::sleep(std::time::Duration::from_millis(60));
+            }
+            send(&[key(VK_LWIN, false), key(VK_B, false), key(VK_B, true), key(VK_LWIN, true)]);
+            let until = std::time::Instant::now() + std::time::Duration::from_millis(900);
+            while std::time::Instant::now() < until {
+                if foreground_class() == "Shell_TrayWnd" {
+                    ready = true;
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            if ready {
+                break;
+            }
+        }
+        if ready {
+            send(&[key(VK_RETURN, false), key(VK_RETURN, true)]);
+            reposition_flyout(&app, x, y);
+        } else {
+            log::warn!("[tray] hidden icons not opened: the taskbar never took the focus (foreground: {})", foreground_class());
+            if foreground_class() == "Windows.UI.Core.CoreWindow" {
+                send(&[key(VK_ESCAPE, false), key(VK_ESCAPE, true)]);
+            }
+        }
         BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
     })
     .await
