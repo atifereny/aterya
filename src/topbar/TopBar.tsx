@@ -12,6 +12,18 @@ const hot = (t: number) => (t >= 85 ? "#f87171" : t >= 70 ? "#fbbf24" : "#34d399
 
 const STATS: WidgetId[] = ["cpuring", "gpuring", "memory"];
 
+/** Middle of the CPU / GPU / RAM group on the bar, CSS px. */
+function statsCenter(): number {
+  let l = Infinity;
+  let r = -Infinity;
+  document.querySelectorAll<HTMLElement>("[data-stat]").forEach((e) => {
+    const b = e.getBoundingClientRect();
+    l = Math.min(l, b.left);
+    r = Math.max(r, b.right);
+  });
+  return (l + r) / 2;
+}
+
 /** Small progress ring. */
 function Mini({ pct, color }: { pct: number; color: string }) {
   const c = 2 * Math.PI * 7;
@@ -124,8 +136,9 @@ export function TopBar() {
             style={{ zoom: settings?.topScales[id] ?? 1 }}
             {...(STATS.includes(id)
               ? {
-                  // CPU, GPU and RAM open the system card below them.
-                  onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); void panelHover("bar", true, r.left + r.width / 2); },
+                  // CPU, GPU and RAM open the system card below the middle of the three.
+                  "data-stat": "",
+                  onMouseEnter: () => void panelHover("bar", true, statsCenter()),
                   onMouseLeave: () => void panelHover("bar", false, 0),
                 }
               : {})}

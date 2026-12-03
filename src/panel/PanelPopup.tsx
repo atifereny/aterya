@@ -56,10 +56,16 @@ export function PanelView({ s, top, live, boxRef }: { s: Sensors; top: Top; live
         <span>↑ {speed(s.up ?? 0)}</span>
       </div>
       <div className="mx-sep" />
-      <div className="pn-h">En çok işlemci</div>
-      {top.cpu.slice(0, 3).map((r) => row(r, `${r.value.toFixed(1)}%`))}
-      <div className="pn-h">En çok bellek</div>
-      {top.ram.slice(0, 3).map((r) => row(r, mb(r.value)))}
+      <div className="pn-cols">
+        <div className="pn-col">
+          <div className="pn-h">En çok işlemci</div>
+          {top.cpu.slice(0, 3).map((r) => row(r, `${r.value.toFixed(1)}%`))}
+        </div>
+        <div className="pn-col">
+          <div className="pn-h">En çok bellek</div>
+          {top.ram.slice(0, 3).map((r) => row(r, mb(r.value)))}
+        </div>
+      </div>
       <div className="mx-sep" />
       <button className="cal-btn pn-notif" onClick={() => live && void openNotifications()}>
         Windows bildirimleri

@@ -3,7 +3,7 @@
 use crate::popup::Popup;
 use tauri::AppHandle;
 
-static POPUP: Popup = Popup::new("panel", 360, "panel://open").glass().hover();
+static POPUP: Popup = Popup::new("panel", 520, "panel://open").glass().hover();
 
 /// Blur strength for a panel opacity setting: full from half way up, fading out below it (0 = clear glass).
 pub fn level(opacity: f64) -> f32 {

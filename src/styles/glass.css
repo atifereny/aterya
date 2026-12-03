@@ -836,3 +836,10 @@ html[data-theme="light"] .mx.prayer { color: #15151a; }
 @media (prefers-reduced-motion: reduce) { .mx.prayer.mcard, .mx.prayer.mcard.in, .pr-ring.soon { transition: none; animation: none; } .pr-box > * { transition: none; } }
 
 .mx.panel .pn-date { text-transform: none; }
+
+/* System card: CPU and RAM apps side by side. */
+.pn-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.pn-col { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pn-col .pn-h { margin-bottom: 2px; }
+.mx.panel.pn-preview { width: 520px; zoom: 0.8; }
+.pn-stage:has(.pn-preview) { width: 450px; box-sizing: border-box; }
