@@ -24,6 +24,7 @@ mod bluetooth;
 mod calendar;
 mod panel;
 mod mediacard;
+mod prayer;
 mod popup;
 mod mixer;
 mod screentime;
@@ -185,12 +186,13 @@ pub fn run() {
                 calendar::warm(&h);
                 panel::warm(&h);
                 mediacard::warm(&h);
+                prayer::warm(&h);
                 tip::warm(&h);
                 langpop::warm(&h);
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![state::request_state, media::media_control, media::media_session_control, media::media_volume_get, media::media_timeline, media::media_seek, media::media_shuffle, media::media_repeat, media::media_open_app, mediacard::media_card_hover, mediacard::media_card_fit, media::media_volume_set, media::media_mute_set,
+        .invoke_handler(tauri::generate_handler![state::request_state, media::media_control, media::media_session_control, media::media_volume_get, media::media_timeline, media::media_seek, media::media_shuffle, media::media_repeat, media::media_open_app, mediacard::media_card_hover, mediacard::media_card_fit, prayer::prayer_hover, prayer::prayer_fit, prayer::prayer_times, media::media_volume_set, media::media_mute_set,
             system::set_volume,
             system::toggle_mute,
             system::open_quick_settings,

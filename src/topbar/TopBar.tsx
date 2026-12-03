@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EVENTS, batteryGet, setAnchor, panelHover, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
+import { EVENTS, batteryGet, setAnchor, panelHover, prayerHover, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
 import { applyLook } from "../lib/look";
 import { MediaCenter } from "./MediaCenter";
 import { WIDGET_INFO } from "../lib/widgets";
@@ -9,6 +9,8 @@ import { useNow } from "../widgets/Clock";
 
 const speed = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB/s` : b >= 1e3 ? `${Math.round(b / 1e3)} KB/s` : `${Math.round(b)} B/s`);
 const hot = (t: number) => (t >= 85 ? "#f87171" : t >= 70 ? "#fbbf24" : "#34d399");
+
+const STATS: WidgetId[] = ["cpuring", "gpuring", "memory"];
 
 /** Small progress ring. */
 function Mini({ pct, color }: { pct: number; color: string }) {
@@ -76,8 +78,8 @@ function Item({ id }: { id: WidgetId }) {
     return (
       <span
         className="tb-clock"
-        onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); void panelHover("bar", true, r.left + r.width / 2); }}
-        onMouseLeave={() => void panelHover("bar", false, 0)}
+        onMouseEnter={(e) => { const r = e.currentTarget.getBoundingClientRect(); void prayerHover("bar", true, r.left + r.width / 2); }}
+        onMouseLeave={() => void prayerHover("bar", false, 0)}
       >
         {date} {time}
       </span>
@@ -116,7 +118,18 @@ export function TopBar() {
       <div className="tb-right">
         {(settings?.layout.top ?? []).map((id) => (
           // The widget's "Boyut" slider (Settings > Widget'lar) sizes it here while it sits on the bar.
-          <div key={id} className="tb-item" style={{ zoom: settings?.topScales[id] ?? 1 }}>
+          <div
+            key={id}
+            className="tb-item"
+            style={{ zoom: settings?.topScales[id] ?? 1 }}
+            {...(STATS.includes(id)
+              ? {
+                  // CPU, GPU and RAM open the system card below them.
+                  onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); void panelHover("bar", true, r.left + r.width / 2); },
+                  onMouseLeave: () => void panelHover("bar", false, 0),
+                }
+              : {})}
+          >
             <Item id={id} />
           </div>
         ))}

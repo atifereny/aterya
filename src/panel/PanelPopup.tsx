@@ -31,7 +31,7 @@ export const SAMPLE: { s: Sensors; top: Top } = {
 };
 
 /** The panel's content: date, load bars, busiest apps. `live` makes the rows and the button work. */
-export function PanelView({ s, top, now, live, boxRef }: { s: Sensors; top: Top; now: Date; live: boolean; boxRef?: React.Ref<HTMLDivElement> }) {
+export function PanelView({ s, top, live, boxRef }: { s: Sensors; top: Top; live: boolean; boxRef?: React.Ref<HTMLDivElement> }) {
   const ram = s.ram.total > 0 ? (s.ram.used / s.ram.total) * 100 : 0;
   const temp = (t?: number | null) => (t != null ? ` · ${Math.round(t)}°` : "");
   const pct = (l?: number | null) => (l != null ? `${Math.round(l)}%` : "—");
@@ -45,8 +45,8 @@ export function PanelView({ s, top, now, live, boxRef }: { s: Sensors; top: Top;
   return (
     <div ref={boxRef} className="pn-box">
       <div className="pn-head">
-        <b className="pn-time">{now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</b>
-        <span className="pn-date">{now.toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" })}</span>
+        <b className="pn-title">Sistem</b>
+        <span className="pn-date">{s.hwinfo ? "İşlemci, ekran kartı ve bellek" : "Sıcaklık için HWiNFO gerekli"}</span>
       </div>
       <Bar label="İşlemci" pct={s.cpu.load ?? 0} right={`${pct(s.cpu.load)}${temp(s.cpu.temp)}`} color="#7aa2ff" />
       <Bar label="Ekran kartı" pct={s.gpu.load ?? 0} right={`${pct(s.gpu.load)}${temp(s.gpu.temp)}`} color="#c084fc" />
@@ -73,7 +73,6 @@ export function PanelPopup() {
   const open = useEvent<boolean>(EVENTS.panelOpen, false);
   const [s, setS] = useState<Sensors>(EMPTY);
   const [top, setTop] = useState<Top>({ cpu: [], ram: [] });
-  const [now, setNow] = useState(() => new Date());
   const box = useRef<HTMLDivElement>(null);
   const settings = useSettings();
   const blur = useEvent<boolean | null>(EVENTS.glass, null);
@@ -91,7 +90,6 @@ export function PanelPopup() {
   useEffect(() => {
     if (!open) return;
     const load = () => {
-      setNow(new Date());
       void sensorsGet().then(setS);
       void topGet().then(setTop);
     };
@@ -108,7 +106,7 @@ export function PanelPopup() {
   }, []);
   return (
     <div className={`mx panel mcard${open ? " in" : ""}${solid ? " solid" : ""}`} onMouseEnter={() => void panelHover("card", true, 0)} onMouseLeave={() => void panelHover("card", false, 0)}>
-      <PanelView s={s} top={top} now={now} live boxRef={box} />
+      <PanelView s={s} top={top} live boxRef={box} />
     </div>
   );
 }

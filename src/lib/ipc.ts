@@ -56,6 +56,7 @@ export const EVENTS = {
   media: "media://changed",
   mediaSessions: "media://sessions",
   mediaCardOpen: "mediacard://open",
+  prayerOpen: "prayer://open",
   weather: "weather://changed",
   claude: "claude://changed",
   battery: "battery://changed",
@@ -217,6 +218,13 @@ export const calEventUpdate = (id: string, title: string, start: number, end: nu
   invoke<void>("cal_event_update", { id, title, start, end, allDay, color });
 export const calEventDelete = (id: string) => invoke<void>("cal_event_delete", { id });
 export const calToggle = (iconCx: number) => invoke<void>("cal_toggle", { iconCx });
+export interface Prayer {
+  city: string;
+  days: { date: string; times: { key: string; name: string; time: string }[] }[];
+}
+export const prayerTimes = () => invoke<Prayer>("prayer_times");
+export const prayerHover = (who: "bar" | "card", on: boolean, iconCx: number) => invoke<void>("prayer_hover", { who, on, iconCx });
+export const prayerFit = (height: number) => invoke<void>("prayer_fit", { height });
 export const panelHover = (who: "bar" | "card", on: boolean, iconCx: number) => invoke<void>("panel_hover", { who, on, iconCx });
 export const panelFit = (height: number) => invoke<void>("panel_fit", { height });
 export const calFit = (height: number) => invoke<void>("cal_fit", { height });
