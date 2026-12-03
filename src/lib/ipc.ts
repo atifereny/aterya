@@ -57,6 +57,7 @@ export const EVENTS = {
   mediaSessions: "media://sessions",
   mediaCardOpen: "mediacard://open",
   prayerOpen: "prayer://open",
+  netOpen: "net://open",
   weather: "weather://changed",
   claude: "claude://changed",
   battery: "battery://changed",
@@ -162,9 +163,7 @@ export interface MixerApp {
 export const mixerList = () => invoke<MixerApp[]>("mixer_list");
 export const mixerSetVolume = (id: string, value: number) => invoke<void>("mixer_set_volume", { id, value });
 export const mixerSetMute = (id: string, muted: boolean) => invoke<void>("mixer_set_mute", { id, muted });
-export const mixerToggle = (iconCx: number, rows: number, wasOpen: boolean) =>
-  invoke<void>("mixer_toggle", { iconCx, rows, wasOpen });
-export const mixerFit = (rows: number) => invoke<void>("mixer_fit", { rows });
+export const mixerFit = (height: number) => invoke<void>("mixer_fit", { height });
 
 export interface BtDevice {
   id: string;
@@ -222,6 +221,18 @@ export interface Prayer {
   city: string;
   days: { date: string; times: { key: string; name: string; time: string }[] }[];
 }
+export interface NetInfo {
+  kind: "ethernet" | "wifi" | "offline";
+  name: string;
+  ip: string | null;
+  linkMbps: number | null;
+  signal: number | null;
+}
+export const netInfo = () => invoke<NetInfo>("net_info");
+export const netHover = (who: "bar" | "card", on: boolean, iconCx: number, top: boolean) => invoke<void>("net_hover", { who, on, iconCx, top });
+export const netFit = (height: number) => invoke<void>("net_fit", { height });
+export const netOpenSettings = () => invoke<void>("net_open_settings");
+export const mixerHover = (who: "bar" | "card", on: boolean, iconCx: number, top: boolean) => invoke<void>("mixer_hover", { who, on, iconCx, top });
 export const prayerTimes = () => invoke<Prayer>("prayer_times");
 export const prayerHover = (who: "bar" | "card", on: boolean, iconCx: number) => invoke<void>("prayer_hover", { who, on, iconCx });
 export const prayerFit = (height: number) => invoke<void>("prayer_fit", { height });

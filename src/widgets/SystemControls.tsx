@@ -1,35 +1,33 @@
 import { along } from "../lib/axis";
 import { useRef } from "react";
-import { EVENTS, mixerList, mixerToggle, openQuickSettings, outdevToggle, setVolume, useEvent, type SystemState } from "../lib/ipc";
+import { EVENTS, mixerHover, netHover, openQuickSettings, outdevToggle, setVolume, toggleMute, useEvent, type SystemState } from "../lib/ipc";
 import { stepVolume } from "../lib/clock";
 import { NetworkIcon, SpeakerIcon } from "./icons";
 
 const NET_LABEL = { ethernet: "Ethernet", wifi: "Wi-Fi", offline: "Çevrimdışı" } as const;
 
+/** Volume and network buttons: bare glyphs; the mixer and the network card open while the pointer rests on them. */
 export function SystemControls() {
   const s = useEvent<SystemState>(EVENTS.system, { volume: 0, muted: false, network: "offline" });
   const vol = useRef<HTMLSpanElement>(null);
-  const mixerOpen = useEvent<boolean>(EVENTS.mixerOpen, false);
-  const openAtDown = useRef(false);
+  const net = useRef<HTMLSpanElement>(null);
   const langAtDown = useRef(false);
   const langOpen = useEvent<boolean>(EVENTS.langOpen, false);
-  const openMixer = async () => {
-    const r = vol.current!.getBoundingClientRect();
-    await mixerToggle(along(r), openAtDown.current ? 0 : (await mixerList()).length, openAtDown.current);
-  };
+  const top = location.hash === "#topbar";
   return (
     <div className="tile system">
       <span
         ref={vol}
-        onPointerDown={() => { openAtDown.current = mixerOpen; langAtDown.current = langOpen; }}
+        onPointerDown={() => { langAtDown.current = langOpen; }}
         className="big sys-btn"
         title={`Ses %${s.volume}`}
-        onClick={() => void openMixer()}
+        onMouseEnter={() => void mixerHover("bar", true, along(vol.current!.getBoundingClientRect()), top)}
+        onMouseLeave={() => void mixerHover("bar", false, 0, top)}
+        onClick={() => void toggleMute()}
         onContextMenu={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          const r = vol.current!.getBoundingClientRect();
-          void outdevToggle(along(r), langAtDown.current);
+          void outdevToggle(along(vol.current!.getBoundingClientRect()), langAtDown.current);
         }}
         onWheel={(e) => void setVolume(stepVolume(s.volume, e.deltaY))}
       >
@@ -37,8 +35,11 @@ export function SystemControls() {
         <span className="dim">{s.volume}</span>
       </span>
       <span
+        ref={net}
         className={s.network === "offline" ? "big sys-btn net-off" : "big sys-btn"}
         title={NET_LABEL[s.network]}
+        onMouseEnter={() => void netHover("bar", true, along(net.current!.getBoundingClientRect()), top)}
+        onMouseLeave={() => void netHover("bar", false, 0, top)}
         onClick={() => void openQuickSettings()}
       >
         <NetworkIcon kind={s.network} />

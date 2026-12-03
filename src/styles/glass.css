@@ -843,3 +843,47 @@ html[data-theme="light"] .mx.prayer { color: #15151a; }
 .pn-col .pn-h { margin-bottom: 2px; }
 .mx.panel.pn-preview { width: 520px; zoom: 0.8; }
 .pn-stage:has(.pn-preview) { width: 450px; box-sizing: border-box; }
+
+/* Volume and network buttons: bare glyphs (no plate, no frame), also while the pointer is over them. */
+.tb-scaled .system .sys-btn { background: none; box-shadow: none; padding: 4px 7px; border-radius: 9px; gap: 5px; }
+.tb-scaled .system .sys-btn:hover, .tb-scaled .system .sys-btn:active { background: none; transform: none; }
+.tb-scaled .system .sys-btn svg { color: #fff; stroke-width: 2.2; transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease; }
+.tb-scaled .system .sys-btn:hover svg { transform: scale(1.1); }
+.tb-scaled .system .sys-btn:active svg { transform: scale(0.94); }
+.tb-scaled .system .sys-btn .dim { opacity: 0.9; font-size: 12.5px; font-weight: 600; }
+.tb-scaled .system .net-off svg { color: #f87171; }
+html[data-theme="light"] .tb-scaled .system .sys-btn svg { color: #15151a; }
+
+/* Mixer and network cards. */
+.mx.mixer, .mx.mcard:has(.mx-box) { padding: 0; }
+.mx-box { padding: 12px 14px; }
+.mx.mcard:has(.mx-box) { overflow: hidden; border-radius: 20px; opacity: 1; clip-path: inset(0 calc(50% - 150px) calc(100% - 34px) calc(50% - 150px) round 12px); transition: clip-path 200ms cubic-bezier(0.4, 0, 0.8, 0.2); }
+.mx.mcard.in:has(.mx-box) { clip-path: inset(0 0 0 0 round 20px); transition: clip-path 460ms cubic-bezier(0.22, 1, 0.36, 1); }
+.mx.net.mcard { padding: 0; overflow: hidden; border-radius: 20px; opacity: 1; clip-path: inset(0 calc(50% - 150px) calc(100% - 34px) calc(50% - 150px) round 12px); transition: clip-path 200ms cubic-bezier(0.4, 0, 0.8, 0.2); }
+.mx.net.mcard.in { clip-path: inset(0 0 0 0 round 20px); transition: clip-path 460ms cubic-bezier(0.22, 1, 0.36, 1); }
+.nt-box { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+.nt-box > * { opacity: 0; transform: translateY(8px); transition: opacity 120ms ease, transform 120ms ease; }
+.net.in .nt-box > * { opacity: 1; transform: none; transition: opacity 360ms ease, transform 460ms cubic-bezier(0.22, 1, 0.36, 1); }
+.net.in .nt-box > :nth-child(2) { transition-delay: 90ms; }
+.net.in .nt-box > :nth-child(3) { transition-delay: 160ms; }
+.nt-hero { display: flex; align-items: center; gap: 13px; }
+.nt-ic { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 14px; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.7); transition: background 300ms ease; }
+.nt-ic.on { background: linear-gradient(145deg, rgba(122, 162, 255, 0.5), rgba(52, 211, 153, 0.4)); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.nt-ic svg { width: 24px; height: 24px; stroke-width: 2; }
+.nt-title { display: flex; flex-direction: column; min-width: 0; flex: 1; animation: tbm-in 380ms cubic-bezier(0.22, 1, 0.36, 1); }
+.nt-title b { font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-title span { font-size: 12px; opacity: 0.65; }
+.nt-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; }
+.nt-bars i { width: 3.5px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); }
+.nt-bars i.on { background: #fff; }
+.nt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nt-cell { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 13px; background: rgba(255, 255, 255, 0.08); transition: background 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+.nt-cell:hover { background: rgba(255, 255, 255, 0.14); transform: translateY(-1px); }
+.nt-cell span { font-size: 10.5px; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.06em; }
+.nt-cell b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.nt-cell i.d, .nt-cell i.u { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.nt-cell i.d { background: #34d399; }
+.nt-cell i.u { background: #7aa2ff; }
+.nt-btn { align-self: stretch; padding: 9px 12px; }
+html[data-theme="light"] .mx.net { color: #15151a; }
+@media (prefers-reduced-motion: reduce) { .mx.net.mcard, .mx.net.mcard.in, .mx.mcard:has(.mx-box), .mx.mcard.in:has(.mx-box) { transition: none; } .nt-box > * { transition: none; } }

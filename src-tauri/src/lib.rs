@@ -25,6 +25,7 @@ mod calendar;
 mod panel;
 mod mediacard;
 mod prayer;
+mod net;
 mod popup;
 mod mixer;
 mod screentime;
@@ -187,12 +188,13 @@ pub fn run() {
                 panel::warm(&h);
                 mediacard::warm(&h);
                 prayer::warm(&h);
+                net::warm(&h);
                 tip::warm(&h);
                 langpop::warm(&h);
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![state::request_state, media::media_control, media::media_session_control, media::media_volume_get, media::media_timeline, media::media_seek, media::media_shuffle, media::media_repeat, media::media_open_app, mediacard::media_card_hover, mediacard::media_card_fit, prayer::prayer_hover, prayer::prayer_fit, prayer::prayer_times, media::media_volume_set, media::media_mute_set,
+        .invoke_handler(tauri::generate_handler![state::request_state, media::media_control, media::media_session_control, media::media_volume_get, media::media_timeline, media::media_seek, media::media_shuffle, media::media_repeat, media::media_open_app, mediacard::media_card_hover, mediacard::media_card_fit, prayer::prayer_hover, prayer::prayer_fit, prayer::prayer_times, net::net_hover, net::net_fit, net::net_info, net::net_open_settings, media::media_volume_set, media::media_mute_set,
             system::set_volume,
             system::toggle_mute,
             system::open_quick_settings,
@@ -209,7 +211,7 @@ pub fn run() {
             settings::get_settings, settings::set_layout, settings::set_theme,
             settings::set_bring_to_main, settings::set_widget_scale, settings::set_top_widget_scale, settings::set_indicator, settings::set_start_icon, mic::mic_get, mic::mic_toggle, mic::bin_get, mic::bin_open, mic::bin_empty, notes::notes_count, notes::note_get, notes::note_new, notes::note_set, notes::note_flags, notes::note_delete, tip::tip_show, tip::tip_ready, tip::tip_hide, settings::set_dock, settings::set_autohide, settings::set_topbar, settings::set_panel_opacity, settings::set_topbar_scale, settings::set_topbar_media, shell::set_anchor, shell::glass_blur, settings::set_dock_edge, settings::set_hover_lift, settings::set_clock_date, settings::set_battery_pref, battery::logitech::battery_list, settings::set_divider_width, settings::set_icons, shell::set_monitor_order, settings::set_auto_update, update::update_state, update::update_check, update::update_install, backup::backup_export, backup::backup_import, settings::set_look, clip::clip_count, clip::clip_clear, settings::autostart_get, settings::autostart_set, shell::monitors_list, settings::set_brightness_layout,
             settings::set_bring_key, settings::restart_app, settings::quit_app, settings::open_settings,
-            calendar::cal_state, calendar::cal_refresh, calendar::cal_source_add, calendar::cal_source_remove, calendar::cal_event_add, calendar::cal_event_delete, calendar::cal_source_update, calendar::cal_event_update, panel::panel_hover, panel::panel_fit, calendar::cal_toggle, calendar::cal_fit, bluetooth::bt_get, bluetooth::bt_set_power, bluetooth::bt_set_pref, bluetooth::bt_hover, bluetooth::bt_fit, mixer::mixer_list, mixer::mixer_set_volume, mixer::mixer_set_mute, mixer::mixer_toggle, mixer::mixer_fit
+            calendar::cal_state, calendar::cal_refresh, calendar::cal_source_add, calendar::cal_source_remove, calendar::cal_event_add, calendar::cal_event_delete, calendar::cal_source_update, calendar::cal_event_update, panel::panel_hover, panel::panel_fit, calendar::cal_toggle, calendar::cal_fit, bluetooth::bt_get, bluetooth::bt_set_power, bluetooth::bt_set_pref, bluetooth::bt_hover, bluetooth::bt_fit, mixer::mixer_list, mixer::mixer_set_volume, mixer::mixer_set_mute, mixer::mixer_hover, mixer::mixer_fit
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

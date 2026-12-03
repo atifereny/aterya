@@ -21,13 +21,7 @@ use windows::{
 };
 
 const W_CSS: i32 = 340;
-const HEAD_CSS: i32 = 76; // master row + divider + padding
-const ROW_CSS: i32 = 52;
-const MAX_ROWS: usize = 8;
-const ABOVE_DOCK_CSS: i32 = 8;
 
-static OPEN: AtomicBool = AtomicBool::new(false);
-static ICON_CX: AtomicI32 = AtomicI32::new(0); // physical px, screen coordinates
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -181,128 +175,23 @@ pub async fn mixer_set_mute(id: String, muted: bool) -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+static POPUP: crate::popup::Popup = crate::popup::Popup::new("mixer", W_CSS, "mixer://open").glass().hover();
+
 /// Builds the (hidden) popup ahead of its first use, so opening it does not show an unpainted window.
 pub fn warm(app: &AppHandle) {
-    let _ = ensure(app);
+    POPUP.warm(app);
 }
 
-fn ensure(app: &AppHandle) -> Result<WebviewWindow, String> {
-    if let Some(w) = app.get_webview_window("mixer") {
-        return Ok(w);
-    }
-    let w = WebviewWindowBuilder::new(app, "mixer", WebviewUrl::App("index.html#mixer".into()))
-        .title("")
-        .additional_browser_args(crate::BROWSER_ARGS)
-        .transparent(true)
-        .decorations(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false)
-        .shadow(false)
-        .visible(false)
-        .inner_size(W_CSS as f64, 200.0)
-        .build()
-        .map_err(|e| e.to_string())?;
-    let h = w.hwnd().map_err(|e| e.to_string())?.0 as isize;
-    w.run_on_main_thread(move || {
-        crate::nocaption::apply(h);
-        crate::popup::glass_init(h);
-    })
-    .map_err(|e| e.to_string())?;
-    let app2 = app.clone();
-    w.on_window_event(move |e| {
-        if matches!(e, WindowEvent::Focused(false)) {
-            hide(&app2);
-        }
-    });
-    Ok(w)
-}
-
-/// Starts the page's fade-out, then hides the window once it has played (unless re-opened meanwhile).
-fn hide(app: &AppHandle) {
-    OPEN.store(false, Ordering::SeqCst);
-    let _ = app.emit("mixer://open", false);
-    crate::popup::glass_fade_out(app, "mixer");
-    let app = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(190));
-        if OPEN.load(Ordering::SeqCst) {
-            return;
-        }
-        let a = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            if let Some(Ok(h)) = a.get_webview_window("mixer").map(|w| w.hwnd()) {
-                if !OPEN.load(Ordering::SeqCst) {
-                    unsafe {
-                        let _ = ShowWindow(h, SW_HIDE);
-                    }
-                }
-            }
-        });
-    });
-}
-
-/// Places the popup above the dock, centered on the stored icon x, sized for `rows` apps.
-fn place(app: &AppHandle, rows: usize, activate: bool) -> Result<(), String> {
-    let win = ensure(app)?;
-    let me = win.hwnd().map_err(|e| e.to_string())?;
-    let dock = crate::shell::anchor_hwnd();
-    let k = unsafe { GetDpiForWindow(dock) }.max(96) as f64 / 96.0;
-    let px = |v: i32| (v as f64 * k).round() as i32;
-    let (w, h) = (px(W_CSS), px(HEAD_CSS + ROW_CSS * rows.min(MAX_ROWS) as i32));
-    let mut dr = RECT::default();
-    unsafe { GetWindowRect(dock, &mut dr) }.map_err(|e| e.to_string())?;
-    let mon = crate::shell::primary_monitor();
-    let (x, y) = crate::shell::popup_pos(dr, ICON_CX.load(Ordering::SeqCst), (w, h), px(ABOVE_DOCK_CSS), px(8), mon);
-    unsafe {
-        let flags = if activate { SWP_SHOWWINDOW } else { SWP_NOACTIVATE };
-        let _ = SetWindowPos(me, Some(HWND_TOPMOST), x, y, w, h, flags);
-        if activate {
-            crate::shell::glass::popup_fade(me, true);
-            let _ = SetForegroundWindow(me);
-        }
-    }
-    Ok(())
-}
-
-/// Volume icon clicked. `icon_cx`: its center x in the dock's CSS px; `rows`: apps listed now.
+/// Pointer over / out of the volume button ("bar": on the dock or the top bar, `top`) or the popup ("card").
 #[tauri::command]
-pub async fn mixer_toggle(app: AppHandle, icon_cx: f64, rows: usize, was_open: bool) -> Result<(), String> {
-    // Clicking the dock blurs the popup (which hides it) before this click arrives, so openness is judged at pointer-down.
-    if was_open || OPEN.load(Ordering::SeqCst) {
-        let a = app.clone();
-        return app.run_on_main_thread(move || hide(&a)).map_err(|e| e.to_string());
-    }
-    let dock = crate::shell::anchor_hwnd();
-    let k = unsafe { GetDpiForWindow(dock) }.max(96) as f64 / 96.0;
-    let mut dr = RECT::default();
-    unsafe { GetWindowRect(dock, &mut dr) }.map_err(|e| e.to_string())?;
-    ICON_CX.store(dr.left + (icon_cx * crate::shell::anchor_k()).round() as i32, Ordering::SeqCst);
-    ensure(&app)?; // build off the main thread: creating a window from inside a main-thread closure deadlocks
-    OPEN.store(true, Ordering::SeqCst);
-    let a = app.clone();
-    app.run_on_main_thread(move || {
-        if place(&a, rows, true).is_err() {
-            OPEN.store(false, Ordering::SeqCst);
-        } else {
-            // After the window is on screen, so the page's open animation is visible.
-            let _ = a.emit("mixer://open", true);
-        }
-    })
-    .map_err(|e| e.to_string())
+pub async fn mixer_hover(app: AppHandle, who: String, on: bool, icon_cx: f64, top: bool) {
+    POPUP.hover_event(app, &who, on, icon_cx, 300.0, top).await;
 }
 
-/// The popup lists a different number of apps than it was sized for.
+/// The page's content changed height.
 #[tauri::command]
-pub async fn mixer_fit(app: AppHandle, rows: usize) -> Result<(), String> {
-    if !OPEN.load(Ordering::SeqCst) {
-        return Ok(());
-    }
-    let a = app.clone();
-    app.run_on_main_thread(move || {
-        let _ = place(&a, rows, false);
-    })
-    .map_err(|e| e.to_string())
+pub async fn mixer_fit(app: AppHandle, height: f64) -> Result<(), String> {
+    POPUP.fit(app, height).await
 }
 
 #[cfg(test)]

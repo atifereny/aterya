@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useGlass } from "../lib/useGlass";
-import { EVENTS, mixerFit, mixerList, mixerSetMute, mixerSetVolume, requestState, setVolume, toggleMute, useEvent, type MixerApp, type SystemState } from "../lib/ipc";
+import { EVENTS, mixerFit, mixerHover, mixerList, mixerSetMute, mixerSetVolume, requestState, setVolume, toggleMute, useEvent, type MixerApp, type SystemState } from "../lib/ipc";
 import { SpeakerIcon } from "../widgets/icons";
 
 interface RowProps {
@@ -66,7 +66,14 @@ export function Mixer() {
     return () => clearTimeout(t);
   }, []);
   const [apps, setApps] = useState<MixerApp[]>([]);
-  const rows = useRef(-1);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => void mixerFit(el.offsetHeight + 24));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const seenEvent = useRef(false);
   if (openEvt) seenEvent.current = true;
   useEffect(() => {
@@ -79,10 +86,6 @@ export function Mixer() {
       const l = await mixerList();
       if (!live) return;
       setApps(l);
-      if (l.length !== rows.current) {
-        rows.current = l.length;
-        void mixerFit(l.length);
-      }
     };
     void tick();
     // Hidden most of the time: a slow refresh keeps the row count (window size) close, full speed while open.
@@ -94,7 +97,8 @@ export function Mixer() {
   }, [openEvt]);
   const patch = (id: string, p: Partial<MixerApp>) => setApps((a) => a.map((x) => (x.id === id ? { ...x, ...p } : x)));
   return (
-    <div className={(open || (fallback && !seenEvent.current) ? "mx in" : "mx") + glass}>
+    <div className={(open || (fallback && !seenEvent.current) ? "mx mcard in" : "mx mcard") + glass} onMouseEnter={() => void mixerHover("card", true, 0, false)} onMouseLeave={() => void mixerHover("card", false, 0, false)}>
+      <div ref={box} className="mx-box">
       <Row name="Ana ses" volume={sys.volume} muted={sys.muted} master onVolume={(v) => void setVolume(v)} onMute={() => void toggleMute()} />
       <div className="mx-sep" />
       {apps.length === 0 && <div className="dim mx-empty">Ses çalan uygulama yok</div>}
@@ -115,6 +119,7 @@ export function Mixer() {
           }}
         />
       ))}
+      </div>
     </div>
   );
 }
