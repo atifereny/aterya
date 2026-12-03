@@ -26,6 +26,25 @@ pub fn glass_fade_out(app: &AppHandle, label: &'static str) {
     }
 }
 
+/// Every hover popup that was built (they register in `warm`): a right click anywhere closes the open ones.
+static HOVER_CARDS: Mutex<Vec<&'static Popup>> = Mutex::new(Vec::new());
+
+/// Closes every hover popup that is open. Main thread.
+pub fn hide_hover_cards(app: &AppHandle) {
+    let list = HOVER_CARDS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    for p in list {
+        if p.is_open() {
+            p.hide(app);
+        }
+    }
+}
+
+#[tauri::command]
+pub fn hover_close(app: AppHandle) {
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || hide_hover_cards(&a));
+}
+
 pub struct Popup {
     /// Window label and the page hash (`index.html#<label>`).
     pub label: &'static str,
@@ -115,6 +134,12 @@ impl Popup {
 
     /// Builds the (hidden) window ahead of its first use.
     pub fn warm(&'static self, app: &AppHandle) {
+        if self.hover {
+            let mut g = HOVER_CARDS.lock().unwrap_or_else(|e| e.into_inner());
+            if !g.iter().any(|p| std::ptr::eq(*p, self)) {
+                g.push(self);
+            }
+        }
         let _ = self.ensure(app);
     }
 

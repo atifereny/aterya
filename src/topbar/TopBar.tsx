@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EVENTS, batteryGet, setAnchor, panelHover, prayerHover, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
+import { EVENTS, batteryGet, hoverClose, setAnchor, panelHover, prayerHover, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
 import { applyLook } from "../lib/look";
 import { MediaCenter } from "./MediaCenter";
 import { WIDGET_INFO } from "../lib/widgets";
@@ -105,6 +105,12 @@ function Item({ id }: { id: WidgetId }) {
 export function TopBar() {
   const apps = useEvent<AppEntry[]>(EVENTS.apps, []);
   const settings = useSettings();
+  useEffect(() => {
+    // A right click closes the card that is open under the pointer (capture: some buttons stop the event themselves).
+    const close = () => void hoverClose();
+    window.addEventListener("contextmenu", close, true);
+    return () => window.removeEventListener("contextmenu", close, true);
+  }, []);
   const last = useRef<AppEntry | null>(null);
   const front = apps.find((a) => a.focused);
   if (front) last.current = front;

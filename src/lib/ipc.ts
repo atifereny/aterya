@@ -228,6 +228,7 @@ export interface NetInfo {
   linkMbps: number | null;
   signal: number | null;
 }
+export const hoverClose = () => invoke<void>("hover_close");
 export const netInfo = () => invoke<NetInfo>("net_info");
 export const netHover = (who: "bar" | "card", on: boolean, iconCx: number, top: boolean) => invoke<void>("net_hover", { who, on, iconCx, top });
 export const netFit = (height: number) => invoke<void>("net_fit", { height });

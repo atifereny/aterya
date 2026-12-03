@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { EVENTS, openSettings, requestState, setAnchor, setPillBounds, useSettings } from "./lib/ipc";
+import { EVENTS, hoverClose, openSettings, requestState, setAnchor, setPillBounds, useSettings } from "./lib/ipc";
 import { WIDGET_INFO } from "./lib/widgets";
 import { AppRow } from "./apps/AppRow";
 import { Zoom } from "./lib/Zoom";
@@ -69,6 +69,9 @@ export default function App() {
     return () => clearTimeout(t);
   }, [shownKey]);
   useEffect(() => {
+    // A right click closes the hover card that is open under the pointer.
+    const close = () => void hoverClose();
+    window.addEventListener("contextmenu", close, true);
     // Popups open from the bar the pointer was last on.
     const f = () => void setAnchor(false);
     document.documentElement.addEventListener("mouseenter", f);
@@ -76,6 +79,7 @@ export default function App() {
     return () => {
       document.documentElement.removeEventListener("mouseenter", f);
       document.removeEventListener("pointerdown", f);
+      window.removeEventListener("contextmenu", close, true);
     };
   }, []);
   useEffect(() => {
