@@ -14,7 +14,7 @@ const SET_FLAGS_NONE: SET_WINDOW_POS_FLAGS = SET_WINDOW_POS_FLAGS(0);
 
 /// Gives a popup window that manages itself (outside `Popup`) the glass. Main thread, once, after the window exists.
 pub fn glass_init(hwnd: isize) {
-    let level = crate::panel::level(crate::settings::current().map_or(0.3, |c| crate::settings::panel_opacity(&c)));
+    let level = crate::panel::level(crate::settings::current().map_or(0.5, |c| crate::settings::panel_opacity(&c)));
     crate::shell::glass::apply_popup(windows::Win32::Foundation::HWND(hwnd as *mut _), level, 18.0);
 }
 
@@ -43,6 +43,24 @@ pub fn hide_hover_cards(app: &AppHandle) {
 pub fn hover_close(app: AppHandle) {
     let a = app.clone();
     let _ = app.run_on_main_thread(move || hide_hover_cards(&a));
+}
+
+/// Hover popups never take the focus, and Windows draws the backdrop of an inactive window flat. Telling the window
+/// it is active (without making it the foreground window) keeps the glass blurred.
+unsafe extern "system" fn keep_active(hwnd: windows::Win32::Foundation::HWND, msg: u32, wp: windows::Win32::Foundation::WPARAM, lp: windows::Win32::Foundation::LPARAM, _: usize, _: usize) -> windows::Win32::Foundation::LRESULT {
+    use windows::Win32::UI::Shell::DefSubclassProc;
+    if msg == WM_NCACTIVATE {
+        return unsafe { DefSubclassProc(hwnd, msg, windows::Win32::Foundation::WPARAM(1), windows::Win32::Foundation::LPARAM(-1)) };
+    }
+    unsafe { DefSubclassProc(hwnd, msg, wp, lp) }
+}
+
+/// Main thread only.
+pub fn keep_glass_active(hwnd: windows::Win32::Foundation::HWND) {
+    unsafe {
+        let _ = windows::Win32::UI::Shell::SetWindowSubclass(hwnd, Some(keep_active), 91, 0);
+        let _ = SendMessageW(hwnd, WM_NCACTIVATE, Some(windows::Win32::Foundation::WPARAM(1)), Some(windows::Win32::Foundation::LPARAM(-1)));
+    }
 }
 
 pub struct Popup {
@@ -116,6 +134,7 @@ impl Popup {
                     let hw = windows::Win32::Foundation::HWND(h as *mut _);
                     let ex = GetWindowLongPtrW(hw, GWL_EXSTYLE);
                     SetWindowLongPtrW(hw, GWL_EXSTYLE, ex | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize);
+                    keep_glass_active(hw);
                 }
             }
             if glass {

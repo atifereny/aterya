@@ -91,6 +91,7 @@ fn build(app: &AppHandle) -> Result<(), String> {
         let hwnd = HWND(h as *mut _);
         // Blurred glass behind the bar, like the macOS menu bar (square corners: it is a full-width strip).
         crate::shell::glass::apply_popup(hwnd, 0.8, 0.0);
+        crate::popup::keep_glass_active(hwnd);
         if let Some(w) = APP_FOR_ZOOM.get().and_then(|a| a.get_webview_window(LABEL)) {
             let _ = w.set_zoom(zoom());
         }

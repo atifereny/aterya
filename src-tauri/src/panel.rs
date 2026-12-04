@@ -5,9 +5,9 @@ use tauri::AppHandle;
 
 static POPUP: Popup = Popup::new("panel", 520, "panel://open").glass().hover();
 
-/// Blur strength for a panel opacity setting: full from half way up, fading out below it (0 = clear glass).
+/// Blur strength for a panel opacity setting: full from 30 upwards, fading out below it (0 = clear glass).
 pub fn level(opacity: f64) -> f32 {
-    (opacity / 0.5).clamp(0.0, 1.0) as f32
+    (opacity / 0.3).clamp(0.0, 1.0) as f32
 }
 
 /// The setting changed: the open (or hidden) panel's blur follows at once.

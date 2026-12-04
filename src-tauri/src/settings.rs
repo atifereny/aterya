@@ -54,7 +54,7 @@ pub(crate) fn topbar_scale(c: &Config) -> f64 {
     c.topbar_scale.filter(|v| v.is_finite()).map_or(1.0, |v| v.clamp(0.8, 1.6))
 }
 pub(crate) fn panel_opacity(c: &Config) -> f64 {
-    c.panel_opacity.filter(|v| v.is_finite()).map_or(0.3, |v| v.clamp(0.0, 1.0))
+    c.panel_opacity.filter(|v| v.is_finite()).map_or(0.5, |v| v.clamp(0.0, 1.0))
 }
 pub(crate) fn dock_gap(c: &Config) -> f64 {
     c.dock_gap.filter(|g| g.is_finite()).map_or(4.0, |g| g.clamp(0.0, 24.0))
@@ -405,7 +405,7 @@ mod tests {
     use super::*;
     #[test]
     fn defaults_roundtrip_through_sanitize() {
-        let s = Settings { layout: LayoutCfg::default().sanitized(), theme: ThemeCfg::default().sanitized(), bring_to_main: false, bring_key: String::new(), floating: vec![], scales: Default::default(), top_scales: Default::default(), brightness_layout: String::new(), indicator: String::new(), start_icon: String::new(), dock_monitor: String::new(), dock_edge: "bottom".into(), dock_scale: 1.0, dock_gap: 4.0, dock_autohide: false, topbar: false, panel_opacity: 0.3, topbar_scale: 1.0, topbar_media: true, hover_lift: true, clock_date: true, bat_prefs: Default::default(), divider_width: 1.0, icon_size: 30.0, icon_gap: 6.0, dock_radius: 22.0, dock_border: 1.0, dock_text: String::new(), dock_accent: String::new(), auto_update_check: true, auto_update_install: false };
+        let s = Settings { layout: LayoutCfg::default().sanitized(), theme: ThemeCfg::default().sanitized(), bring_to_main: false, bring_key: String::new(), floating: vec![], scales: Default::default(), top_scales: Default::default(), brightness_layout: String::new(), indicator: String::new(), start_icon: String::new(), dock_monitor: String::new(), dock_edge: "bottom".into(), dock_scale: 1.0, dock_gap: 4.0, dock_autohide: false, topbar: false, panel_opacity: 0.5, topbar_scale: 1.0, topbar_media: true, hover_lift: true, clock_date: true, bat_prefs: Default::default(), divider_width: 1.0, icon_size: 30.0, icon_gap: 6.0, dock_radius: 22.0, dock_border: 1.0, dock_text: String::new(), dock_accent: String::new(), auto_update_check: true, auto_update_install: false };
         assert_eq!(s.layout, LayoutCfg::default());
         assert_eq!(s.theme, ThemeCfg::default());
     }

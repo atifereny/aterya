@@ -41,7 +41,7 @@ export function PanelCard({ opacity }: { opacity: number }) {
           Animasyonu oynat
         </button>
       </div>
-      <div className="pn-stage" style={{ ["--pn-a" as string]: v / 100, ["--pn-b" as string]: Math.min(1, v / 50) }}>
+      <div className="pn-stage" style={{ ["--pn-a" as string]: v / 100, ["--pn-b" as string]: Math.min(1, v / 30) }}>
         <div className={shown ? "mx panel in pn-preview" : "mx panel pn-preview"}>
           <PanelView s={SAMPLE.s} top={SAMPLE.top} live={false} />
         </div>
