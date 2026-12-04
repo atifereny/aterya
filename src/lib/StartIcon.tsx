@@ -5,7 +5,7 @@ export const START_ICONS: { id: StartIconKind; name: string }[] = [
   { id: "classic", name: "Klasik" },
   { id: "outline", name: "Çizgili" },
   { id: "rounded", name: "Yuvarlak" },
-  { id: "aterya", name: "Aterya" },
+  { id: "aterya", name: "ErenOS" },
   { id: "grid", name: "Izgara" },
   { id: "dots", name: "Noktalar" },
 ];
@@ -38,18 +38,14 @@ export function StartIcon({ kind, size }: { kind: StartIconKind; size: number })
           <rect x="8.8" y="8.8" width="6.2" height="6.2" rx="2.4" />
         </svg>
       );
-    case "aterya":
+    case "aterya": // the ErenOS clover; the id stays, saved settings refer to it
       return (
-        <svg width={size} height={size} viewBox="0 0 84 84" aria-hidden="true">
-          <defs>
-            <linearGradient id="aterya-start-g" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#ff7a1a" />
-              <stop offset="1" stopColor="#0fb5ac" />
-            </linearGradient>
-          </defs>
-          <rect width="84" height="84" rx="22" fill="url(#aterya-start-g)" />
-          <path d="M24 62 L42 22 L60 62" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M31 50 Q36.5 42 42 50 T53 50" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" />
+        <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="26" fill="#10281a" />
+          <path d="M0 0 L-19 -19 Q-26 -26 -19 -33 L-15 -37 Q-9 -43 -3 -37 L0 -34 L3 -37 Q9 -43 15 -37 L19 -33 Q26 -26 19 -19 Z" fill="#8be78f" transform="translate(50 50) rotate(-45) translate(0 -4)" />
+          <path d="M0 0 L-19 -19 Q-26 -26 -19 -33 L-15 -37 Q-9 -43 -3 -37 L0 -34 L3 -37 Q9 -43 15 -37 L19 -33 Q26 -26 19 -19 Z" fill="#45d483" transform="translate(50 50) rotate(45) translate(0 -4)" />
+          <path d="M0 0 L-19 -19 Q-26 -26 -19 -33 L-15 -37 Q-9 -43 -3 -37 L0 -34 L3 -37 Q9 -43 15 -37 L19 -33 Q26 -26 19 -19 Z" fill="#1fb574" transform="translate(50 50) rotate(135) translate(0 -4)" />
+          <path d="M0 0 L-19 -19 Q-26 -26 -19 -33 L-15 -37 Q-9 -43 -3 -37 L0 -34 L3 -37 Q9 -43 15 -37 L19 -33 Q26 -26 19 -19 Z" fill="#5fdc8a" transform="translate(50 50) rotate(225) translate(0 -4)" />
         </svg>
       );
     case "grid":

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { calRefresh, calSourceAdd, calSourceRemove, calSourceUpdate, calState, type CalSourceInfo } from "../lib/ipc";
 import { CAL_COLORS as COLORS } from "../cal/colors";
@@ -50,7 +50,7 @@ function SourceCard({ c }: { c: CalSourceInfo }) {
 }
 
 /** Calendars the dock shows: iCal (ICS) addresses from Google Calendar, Outlook, iCloud, ... */
-export function CalendarTab() {
+export function CalendarTab({ children }: { children?: ReactNode }) {
   const [sources, setSources] = useState<CalSourceInfo[]>([]);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
@@ -82,8 +82,10 @@ export function CalendarTab() {
   };
   return (
     <>
-      <h2>Takvim</h2>
+      <h2>Takvim ve namaz</h2>
       <p className="sub">Takvim widget'ı bu takvimlerdeki etkinlikleri gösterir. Takvimler yalnızca okunur; kendi etkinliklerini widget'tan ekleyebilirsin.</p>
+      {children}
+      <h3 className="sub-h">Takvimler</h3>
       {sources.length === 0 && (
         <div className="card static">
           <div className="meta">

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { StartIcon, START_ICONS } from "../lib/StartIcon";
-import { autostartGet, autostartSet, backupExport, backupImport, setAutoUpdate, updateCheck, updateInstall, updateState, type UpdateInfo, setAutohide, setTopbar, setTopbarMedia, setPrayerNotify, prayerNoteTest, setClockDate, setDockEdge, setHoverLift, setDividerWidth, setIcons, setLook, demo, monitorsList, setMonitorOrder, setDock, type MonitorInfo, requestState, setIndicator, setStartIcon, floatClose, floatOpen, floatPin, quitApp, setBrightnessLayout, setWidgetScale, setTopWidgetScale, restartApp, setBringKey, setBringToMain, setLayout, setTheme, useSettings, type FloatCfg, type LayoutCfg, type Settings as Cfg, type ThemeCfg, type WidgetId } from "../lib/ipc";
+import { autostartGet, autostartSet, backupExport, backupImport, setAutoUpdate, updateCheck, updateInstall, updateState, type UpdateInfo, setAutohide, setTopbar, setTopbarMedia, setPrayerNotify, prayerNoteTest, setClockDate, setDockEdge, setHotkey, setHoverLift, setDividerWidth, setIcons, setLook, demo, monitorsList, setMonitorOrder, setDock, type MonitorInfo, requestState, setIndicator, setStartIcon, floatClose, floatOpen, floatPin, quitApp, setBrightnessLayout, setWidgetScale, setTopWidgetScale, restartApp, setBringKey, setBringToMain, setLayout, setTheme, useSettings, type FloatCfg, type LayoutCfg, type Settings as Cfg, type ThemeCfg, type WidgetId } from "../lib/ipc";
 import { WIDGET_INFO } from "../lib/widgets";
 import { CalendarTab } from "./CalendarTab";
 import { BatteryDevices } from "./BatteryDevices";
@@ -10,10 +10,10 @@ import { PanelCard, TopbarSize } from "./PanelCard";
 import { Zoom } from "../lib/Zoom";
 import "./settings.css";
 
-type Tab = "widgets" | "order" | "topbar" | "dock" | "desktop" | "calendar" | "design" | "behavior";
+type Tab = "widgets" | "order" | "desktop" | "dock" | "topbar" | "design" | "calendar" | "windows" | "general";
 
 type Scheme = "system" | "dark" | "light";
-// Accent: null follows the scheme (dark: orange, light: turquoise); the others are [dark value, light value].
+// Accent: null follows the scheme (green); the others are [dark value, light value].
 const ACCENTS: { name: string; c: [string, string] }[] = [
   { name: "Turuncu", c: ["#ff7a1a", "#e8670c"] },
   { name: "Turkuaz", c: ["#0fb5ac", "#0fb5ac"] },
@@ -65,9 +65,17 @@ const NAV_ICON: Record<Tab, string> = {
   desktop: "M3 5h18v11H3zM8 20h8M12 16v4",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   design: "M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.4-2.1-.6-1.2.2-2.4 1.6-2.4H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z",
-  behavior: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
+  windows: "M3 5h18v14H3zM3 9h18",
+  general: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
 };
-const TAB_NAME: Record<Tab, string> = { widgets: "Widget'lar", order: "Çubuk", topbar: "Üst bar", dock: "Dock", desktop: "Masaüstü", calendar: "Takvim", design: "Tasarım", behavior: "Davranış" };
+const TAB_NAME: Record<Tab, string> = { widgets: "Widget kataloğu", order: "Dock düzeni", desktop: "Masaüstü", dock: "Dock", topbar: "Üst bar", design: "Tema", calendar: "Takvim ve namaz", windows: "Pencereler ve kısayollar", general: "Genel" };
+const NAV_GROUPS: { title: string; tabs: Tab[] }[] = [
+  { title: "Yerleşim", tabs: ["widgets", "order", "desktop"] },
+  { title: "Çubuklar", tabs: ["dock", "topbar"] },
+  { title: "Görünüm", tabs: ["design"] },
+  { title: "Özellikler", tabs: ["calendar", "windows"] },
+  { title: "Uygulama", tabs: ["general"] },
+];
 
 const CATEGORIES: { name: string; desc: string }[] = [
   { name: "Uygulamalar ve dosyalar", desc: "Başlat, sabit uygulamalar, son açılanlar, arama, komutlar." },
@@ -183,7 +191,7 @@ function Order({ layout, topbar, floating, layout_scales, dividerWidth }: { layo
   };
   return (
     <>
-      <h2>Çubuk</h2>
+      <h2>Dock düzeni</h2>
       <p className="sub">Dock'taki sıra soldan sağa böyle. Kutuyu sürükleyip bırakarak yerini değiştir. Kutuların arasındaki çubuğa tıklayarak o yere ayırma çizgisi koy.</p>
       <div
         className="strip"
@@ -230,10 +238,10 @@ function Order({ layout, topbar, floating, layout_scales, dividerWidth }: { layo
             )}
           </Fragment>
         ))}
-        {!order.length && <span className="note">Dock'ta widget yok. Widget'lar sekmesinden ekle.</span>}
+        {!order.length && <span className="note">Dock'ta widget yok. Widget kataloğu sayfasından ekle.</span>}
       </div>
       <DividerWidth value={dividerWidth} />
-      <p className="note">Widget eklemek veya çıkarmak için Widget'lar sekmesini kullan. Başlat düğmesi ve uygulama simgeleri her zaman solda sabit.</p>
+      <p className="note">Widget eklemek veya çıkarmak için Widget kataloğu sayfasını kullan. Başlat düğmesi ve uygulama simgeleri her zaman solda sabit.</p>
     </>
   );
 }
@@ -313,22 +321,6 @@ function TopbarTab({ s }: { s: Cfg }) {
       <TopbarSize scale={s.topbarScale} />
       <div className="card static">
         <div className="meta">
-          <b>Namaz vakti bildirimi</b>
-          <span>Vakit girince barın altında kısa bir bildirim çıkar. İstersen vakitten önce de haber verir.</span>
-          <div className="sizer">
-            <span>Önceden</span>
-            {[0, 5, 10, 15, 30].map((m) => (
-              <button key={m} className={s.prayerLead === m ? "keybtn rec" : "keybtn"} onClick={() => void setPrayerNotify(s.prayerNotify, m)}>
-                {m === 0 ? "Yok" : `${m} dk`}
-              </button>
-            ))}
-            <button className="keybtn" onClick={() => void prayerNoteTest()}>Dene</button>
-          </div>
-        </div>
-        <Switch on={s.prayerNotify} label="Namaz vakti bildirimi" onChange={(v) => void setPrayerNotify(v, s.prayerLead)} />
-      </div>
-      <div className="card static">
-        <div className="meta">
           <b>Çalan müzik</b>
           <span>Barın ortasında şu an çalanları gösterir: parçayı geç, duraklat, uygulamanın sesini kıs ya da kapat. Birden çok uygulama çalıyorsa aralarında seçebilirsin.</span>
         </div>
@@ -384,7 +376,7 @@ function Catalog({ layout, topbar, topScales, floating, goDesktop, scales, brigh
   const ids = (Object.keys(WIDGET_INFO) as WidgetId[]).filter((id) => !needle || `${WIDGET_INFO[id].label} ${WIDGET_INFO[id].desc}`.toLocaleLowerCase("tr").includes(needle));
   return (
     <>
-      <h2>Widget'lar</h2>
+      <h2>Widget kataloğu</h2>
       <p className="sub">Açtığın widget masaüstüne gelir. Çubukta görmek istediğine "Çubuğa ekle"ye bas.</p>
       <div className="toolbar">
         <label className="search">
@@ -536,11 +528,8 @@ function IconSliders({ size, gap }: { size: number; gap: number }) {
 
 /** Dock-wide settings: start with Windows, which screen, size and edge gap. */
 function DockTab({ s }: { s: Cfg }) {
-  const [auto, setAuto] = useState<boolean | null>(null);
-  const [autoErr, setAutoErr] = useState("");
   const [mons, setMons] = useState<MonitorInfo[]>([]);
   useEffect(() => {
-    void autostartGet().then(setAuto);
     void monitorsList().then(setMons);
   }, []);
   // Saved by id; older versions saved Windows' device name.
@@ -564,24 +553,6 @@ function DockTab({ s }: { s: Cfg }) {
     <>
       <h2>Dock</h2>
       <p className="sub">Dock'un nerede durduğu, ne kadar büyük olduğu ve ne zaman açıldığı.</p>
-      <div className="card static">
-        <div className="meta">
-          <b>Windows açılınca başlat</b>
-          <span>{autoErr || "Bilgisayarı açınca dock kendiliğinden gelir."}</span>
-        </div>
-        <Switch
-          on={!!auto}
-          label="Windows açılınca başlat"
-          onChange={(v) => {
-            setAutoErr("");
-            setAuto(v);
-            autostartSet(v).catch((e) => {
-              setAuto(!v);
-              setAutoErr(String(e));
-            });
-          }}
-        />
-      </div>
       <div className="card static">
         <div className="meta">
           <b>Otomatik gizle</b>
@@ -657,6 +628,27 @@ function DockTab({ s }: { s: Cfg }) {
       <h3 className="sub-h">Simgeler</h3>
       <IconSliders size={s.iconSize} gap={s.iconGap} />
       <p className="note">Boyut ve ekran seçimi hemen uygulanır. Seçili ekran bağlı değilse dock ana ekrana gelir.</p>
+      <h3 className="sub-h">Dock'taki uygulamalar</h3>
+      <div className="card static">
+        <div className="meta">
+          <b>Simgeler üzerine gelince büyüsün</b>
+          <span>Fareyi dock'taki uygulamaların üzerine getirince simge yukarı kalkıp büyür, yanındakiler hafifçe uyum sağlar.</span>
+        </div>
+        <Switch on={s.hoverLift} onChange={(v) => void setHoverLift(v)} label="Simgeler üzerine gelince büyüsün" />
+      </div>
+      <div className="card static">
+        <div className="meta">
+          <b>Açık uygulama göstergesi</b>
+          <span>Açık uygulamaların simgesinin altındaki işaret. Her pencere için bir işaret çıkar.</span>
+        </div>
+        <div className="keypick">
+          {(["dot", "bigdot", "line"] as const).map((k) => (
+            <button key={k} className={(s.indicator || "dot") === k ? "keybtn rec" : "keybtn"} onClick={() => void setIndicator(k)}>
+              {k === "dot" ? "Nokta" : k === "bigdot" ? "Büyük nokta" : "Çizgi"}
+            </button>
+          ))}
+        </div>
+      </div>
     </>
   );
 }
@@ -693,7 +685,7 @@ function Desktop({ floating }: { floating: FloatCfg[] }) {
           </button>
         </div>
       ))}
-      {!floating.length && <p className="note">Henüz masaüstünde widget yok. Widget'lar sekmesinde "Masaüstüne al"a bas.</p>}
+      {!floating.length && <p className="note">Henüz masaüstünde widget yok. Widget kataloğu sayfasında "Masaüstüne al"a bas.</p>}
     </>
   );
 }
@@ -780,7 +772,7 @@ function Design({ theme, startIcon, look, setLook: setAppLook, s }: { theme: The
   };
   return (
     <>
-      <h2>Tasarım</h2>
+      <h2>Tema</h2>
       <p className="sub">Dock'un görünümünü seç.</p>
       <div className="presets">
         {PRESETS.map((p) => (
@@ -820,7 +812,7 @@ function Design({ theme, startIcon, look, setLook: setAppLook, s }: { theme: The
       </div>
       <h3 className="sub-h">Ayar penceresi vurgu rengi</h3>
       <div className="accents">
-        <button className={look.accent == null ? "accent sel" : "accent"} title="Temaya göre (koyu: turuncu, açık: turkuaz)" style={{ background: "linear-gradient(135deg, #ff7a1a 50%, #0fb5ac 50%)" }} onClick={() => setAppLook({ ...look, accent: null })} />
+        <button className={look.accent == null ? "accent sel" : "accent"} title="Varsayılan yeşil" style={{ background: "#3fd07a" }} onClick={() => setAppLook({ ...look, accent: null })} />
         {ACCENTS.map((a, i) => (
           <button key={a.name} className={look.accent === i ? "accent sel" : "accent"} title={a.name} style={{ background: a.c[0] }} onClick={() => setAppLook({ ...look, accent: i })} />
         ))}
@@ -970,59 +962,90 @@ function Backup() {
   );
 }
 
-function Behavior({ bringToMain, bringKey, indicator, hoverLift, s }: { bringToMain: boolean; bringKey: string; indicator: Cfg["indicator"]; hoverLift: boolean; s: Cfg }) {
+function General({ s }: { s: Cfg }) {
+  const [auto, setAuto] = useState<boolean | null>(null);
+  const [autoErr, setAutoErr] = useState("");
+  useEffect(() => {
+    void autostartGet().then(setAuto);
+  }, []);
   return (
     <>
-      <h2>Davranış</h2>
-      <p className="sub">Dock'taki uygulamalara tıklayınca ne olacağını seç.</p>
+      <h2>Genel</h2>
+      <p className="sub">ErenOS'un açılışı, güncellemeleri ve ayarlarının yedeği.</p>
       <div className="card static">
         <div className="meta">
-          <b>Uygulamayı ana ekrana getir</b>
-          <span>Dock'tan bir uygulamaya tıklayınca penceresi başka ekrandaysa ana ekrana taşınır.</span>
+          <b>Windows açılınca başlat</b>
+          <span>{autoErr || "Bilgisayarı açınca dock kendiliğinden gelir."}</span>
         </div>
-        <Switch on={bringToMain} onChange={(v) => void setBringToMain(v)} label="Uygulamayı ana ekrana getir" />
-      </div>
-      <div className="card static">
-        <div className="meta">
-          <b>Simgeler üzerine gelince büyüsün</b>
-          <span>Fareyi dock'taki uygulamaların üzerine getirince simge yukarı kalkıp büyür, yanındakiler hafifçe uyum sağlar.</span>
-        </div>
-        <Switch on={hoverLift} onChange={(v) => void setHoverLift(v)} label="Simgeler üzerine gelince büyüsün" />
-      </div>
-      <div className="card static">
-        <div className="meta">
-          <b>Açık uygulama göstergesi</b>
-          <span>Açık uygulamaların simgesinin altındaki işaret. Her pencere için bir işaret çıkar.</span>
-        </div>
-        <div className="keypick">
-          {(["dot", "bigdot", "line"] as const).map((k) => (
-            <button key={k} className={(indicator || "dot") === k ? "keybtn rec" : "keybtn"} onClick={() => void setIndicator(k)}>
-              {k === "dot" ? "Nokta" : k === "bigdot" ? "Büyük nokta" : "Çizgi"}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="card static">
-        <div className="meta">
-          <b>Kısayol: Win + 1…0</b>
-          <span>Dock'taki sıraya göre uygulamayı açar: Win+1 ilk uygulama, Win+0 onuncu. Açıksa öne getirir.</span>
-        </div>
+        <Switch
+          on={!!auto}
+          label="Windows açılınca başlat"
+          onChange={(v) => {
+            setAutoErr("");
+            setAuto(v);
+            autostartSet(v).catch((e) => {
+              setAuto(!v);
+              setAutoErr(String(e));
+            });
+          }}
+        />
       </div>
       <Updates s={s} />
       <Backup />
       <div className="card static">
         <div className="meta">
-          <b>Görev çubuğu</b>
-          <span>Yeniden başlat: sadece görev çubuğu (dock) yenilenir, Aterya açık kalır. Kapat: Aterya tamamen kapanır, Windows görev çubuğu geri gelir.</span>
+          <b>Yeniden başlat ve kapat</b>
+          <span>Yeniden başlat: sadece görev çubuğu (dock) yenilenir, ErenOS açık kalır. Kapat: ErenOS tamamen kapanır, Windows görev çubuğu geri gelir.</span>
         </div>
         <div className="keypick">
           <button className="keybtn" onClick={() => void restartApp()}>
             Görev çubuğunu yeniden başlat
           </button>
           <button className="keybtn danger" onClick={() => void quitApp()}>
-            Aterya'yı kapat
+            ErenOS'u kapat
           </button>
         </div>
+      </div>
+    </>
+  );
+}
+
+function PrayerSettings({ s }: { s: Cfg }) {
+  return (
+    <>
+      <h3 className="sub-h">Namaz vakitleri</h3>
+      <div className="card static">
+        <div className="meta">
+          <b>Namaz vakti bildirimi</b>
+          <span>Vakit girince barın altında kısa bir bildirim çıkar. İstersen vakitten önce de haber verir.</span>
+          <div className="sizer">
+            <span>Önceden</span>
+            {[0, 5, 10, 15, 30].map((m) => (
+              <button key={m} className={s.prayerLead === m ? "keybtn rec" : "keybtn"} onClick={() => void setPrayerNotify(s.prayerNotify, m)}>
+                {m === 0 ? "Yok" : `${m} dk`}
+              </button>
+            ))}
+            <button className="keybtn" onClick={() => void prayerNoteTest()}>Dene</button>
+          </div>
+        </div>
+        <Switch on={s.prayerNotify} label="Namaz vakti bildirimi" onChange={(v) => void setPrayerNotify(v, s.prayerLead)} />
+      </div>
+    </>
+  );
+}
+
+function Windows({ bringToMain, bringKey, winNumbers, altSpace }: { bringToMain: boolean; bringKey: string; winNumbers: boolean; altSpace: boolean }) {
+  return (
+    <>
+      <h2>Pencereler ve kısayollar</h2>
+      <p className="sub">Pencerelerin nereye açılacağı ve klavye kısayolları.</p>
+      <h3 className="sub-h">Pencereler</h3>
+      <div className="card static">
+        <div className="meta">
+          <b>Uygulamayı ana ekrana getir</b>
+          <span>Dock'tan bir uygulamaya tıklayınca penceresi başka ekrandaysa ana ekrana taşınır.</span>
+        </div>
+        <Switch on={bringToMain} onChange={(v) => void setBringToMain(v)} label="Uygulamayı ana ekrana getir" />
       </div>
       {bringToMain && (
         <div className="card static">
@@ -1033,6 +1056,21 @@ function Behavior({ bringToMain, bringKey, indicator, hoverLift, s }: { bringToM
           <KeyPicker value={bringKey || "always"} />
         </div>
       )}
+      <h3 className="sub-h">Kısayollar</h3>
+      <div className="card static">
+        <div className="meta">
+          <b>Kısayol: Win + 1…0</b>
+          <span>Dock'taki sıraya göre uygulamayı açar: Win+1 ilk uygulama, Win+0 onuncu. Açıksa öne getirir.</span>
+        </div>
+        <Switch on={winNumbers} label="Kısayol: Win + 1…0" onChange={(v) => void setHotkey("winNumbers", v)} />
+      </div>
+      <div className="card static">
+        <div className="meta">
+          <b>Hızlı arama: Alt + Space</b>
+          <span>Uygulama, dosya ve klasör aramasını açar. Esc ya da dışarı tıklamak kapatır. Kapalıyken arama, bardaki büyüteçle açılır.</span>
+        </div>
+        <Switch on={altSpace} label="Hızlı arama: Alt + Space" onChange={(v) => void setHotkey("altSpace", v)} />
+      </div>
     </>
   );
 }
@@ -1050,9 +1088,9 @@ function TitleBar() {
   }, [w]);
   return (
     <div className="tb" data-tauri-drag-region>
-      <img className="tb-logo" src="/aterya.svg" alt="" width={18} height={18} draggable={false} />
+      <img className="tb-logo" src="/erenos.svg" alt="" width={18} height={18} draggable={false} />
       <span className="tb-title" data-tauri-drag-region>
-        ATERYA
+        ERENOS
       </span>
       <div className="tb-btns">
         <button aria-label="Küçült" onClick={() => void w.minimize()}>
@@ -1079,7 +1117,7 @@ export function Settings() {
   const [look, setLook] = useLook();
   const [tab, setTab] = useState<Tab>("widgets");
   useEffect(() => {
-    document.title = "Aterya";
+    document.title = "ErenOS";
   }, []);
   useEffect(() => {
     const t = setTimeout(() => void requestState(), 400); // live previews missed the backend events
@@ -1092,16 +1130,21 @@ export function Settings() {
       <div className="st">
       <nav>
         <div className="brand">
-          <img src="/aterya.svg" alt="" width={30} height={30} draggable={false} />
-          Aterya
+          <img src="/erenos.svg" alt="" width={30} height={30} draggable={false} />
+          ErenOS
         </div>
-        {(Object.keys(TAB_NAME) as Tab[]).map((t) => (
-          <button key={t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d={NAV_ICON[t]} />
-            </svg>
-            {TAB_NAME[t]}
-          </button>
+        {NAV_GROUPS.map((g) => (
+          <Fragment key={g.title}>
+            <span className="navgroup">{g.title}</span>
+            {g.tabs.map((t) => (
+              <button key={t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d={NAV_ICON[t]} />
+                </svg>
+                {TAB_NAME[t]}
+              </button>
+            ))}
+          </Fragment>
         ))}
         <div className="grow" />
         <div className="navfoot">
@@ -1114,7 +1157,7 @@ export function Settings() {
           </button>
         </div>
       </nav>
-      <main>{tab === "widgets" ? <Catalog layout={s.layout} topbar={s.topbar} topScales={s.topScales} floating={s.floating} goDesktop={() => setTab("desktop")} scales={s.scales} brightnessLayout={s.brightnessLayout} clockDate={s.clockDate} batPrefs={s.batPrefs} /> : tab === "order" ? <Order layout={s.layout} topbar={s.topbar} floating={s.floating} layout_scales={s.scales} dividerWidth={s.dividerWidth} /> : tab === "topbar" ? <TopbarTab s={s} /> : tab === "dock" ? <DockTab s={s} /> : tab === "desktop" ? <Desktop floating={s.floating} /> : tab === "calendar" ? <CalendarTab /> : tab === "design" ? <Design theme={s.theme} startIcon={s.startIcon} look={look} setLook={setLook} s={s} /> : <Behavior bringToMain={s.bringToMain} bringKey={s.bringKey} indicator={s.indicator} hoverLift={s.hoverLift} s={s} />}</main>
+      <main>{tab === "widgets" ? <Catalog layout={s.layout} topbar={s.topbar} topScales={s.topScales} floating={s.floating} goDesktop={() => setTab("desktop")} scales={s.scales} brightnessLayout={s.brightnessLayout} clockDate={s.clockDate} batPrefs={s.batPrefs} /> : tab === "order" ? <Order layout={s.layout} topbar={s.topbar} floating={s.floating} layout_scales={s.scales} dividerWidth={s.dividerWidth} /> : tab === "topbar" ? <TopbarTab s={s} /> : tab === "dock" ? <DockTab s={s} /> : tab === "desktop" ? <Desktop floating={s.floating} /> : tab === "calendar" ? <CalendarTab><PrayerSettings s={s} /></CalendarTab> : tab === "design" ? <Design theme={s.theme} startIcon={s.startIcon} look={look} setLook={setLook} s={s} /> : tab === "windows" ? <Windows bringToMain={s.bringToMain} bringKey={s.bringKey} winNumbers={s.winNumbers} altSpace={s.altSpace} /> : <General s={s} />}</main>
       </div>
     </div>
   );

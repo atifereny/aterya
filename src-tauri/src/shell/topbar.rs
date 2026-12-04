@@ -72,7 +72,7 @@ fn build(app: &AppHandle) -> Result<(), String> {
         return Ok(());
     }
     let w = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html#topbar".into()))
-        .title("Aterya top bar")
+        .title("ErenOS top bar")
         .additional_browser_args(crate::BROWSER_ARGS)
         .transparent(true)
         .decorations(false)

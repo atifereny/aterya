@@ -1,12 +1,16 @@
 //! Volume mixer popup: per-app audio sessions (Core Audio) and the window that shows them.
 use crate::apps::icons;
 use serde::Serialize;
+use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use windows::{
     Win32::{
         Foundation::{CloseHandle, HWND, RECT},
         Media::Audio::{
+            Endpoints::IAudioMeterInformation,
             AudioSessionStateActive, AudioSessionStateExpired, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator,
             ISimpleAudioVolume, MMDeviceEnumerator, eConsole, eRender,
         },
@@ -86,14 +90,47 @@ fn sessions(active_only: bool) -> windows::core::Result<Vec<(String, ISimpleAudi
     }
 }
 
+/// How long an app stays listed after its last audible sample, so pauses between songs or sentences keep its row.
+const HOLD: Duration = Duration::from_secs(60);
+
+/// Some apps (FluentFlyout, Wallpaper Engine) keep a session "active" while playing pure silence, so the state alone
+/// says nothing: the session's peak meter is sampled for a moment and the apps that really made sound are remembered.
+fn heard(list: &[(String, ISimpleAudioVolume)]) -> HashSet<String> {
+    static LAST: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+    let meters: Vec<(&String, IAudioMeterInformation)> = list.iter().filter_map(|(k, v)| Some((k, v.cast().ok()?))).collect();
+    let mut now_heard = HashSet::new();
+    for _ in 0..6 {
+        for (k, m) in &meters {
+            if unsafe { m.GetPeakValue() }.is_ok_and(|p| p > 0.0001) {
+                now_heard.insert((*k).clone());
+            }
+        }
+        if meters.iter().all(|(k, _)| now_heard.contains(*k)) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let mut guard = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let last = guard.get_or_insert_default();
+    let now = Instant::now();
+    last.extend(now_heard.into_iter().map(|k| (k, now)));
+    last.retain(|_, t| now.duration_since(*t) < HOLD);
+    last.keys().cloned().collect()
+}
+
 fn list_blocking() -> Vec<MixerApp> {
     let mut apps: Vec<MixerApp> = Vec::new();
-    for (id, v) in sessions(true).unwrap_or_default() {
+    let list = sessions(true).unwrap_or_default();
+    let audible = heard(&list);
+    for (id, v) in list {
         if apps.iter().any(|a| a.id.eq_ignore_ascii_case(&id)) {
             continue; // several sessions of one app share a row; the first one reports
         }
         let (vol, muted) =
             unsafe { (v.GetMasterVolume().unwrap_or(0.0), v.GetMute().map(|m| m.as_bool()).unwrap_or(false)) };
+        if !muted && !audible.contains(&id) {
+            continue; // a muted app stays, or it could not be unmuted
+        }
         let icon = if id == "system" { String::new() } else { icons::icon_for(&id, None) };
         apps.push(MixerApp { name: display_name(&id), icon, id, volume: (vol * 100.0).round() as u8, muted });
     }

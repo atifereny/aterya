@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  EVENTS, brightnessGet, brightnessSet, btGet, btSetPower, ccFit, ccHover, desktopGoto, desktopsGet, netInfo, openSettingsPage, outdevList, outdevSet, requestState, setVolume, taskView,
-  toggleMute, useEvent, wifiGet, wifiSet, type BtState, type Desktops, type Display, type Layout, type NetInfo, type SystemState, type Wifi,
+  EVENTS, brightnessGet, brightnessSet, btGet, btSetPower, ccFit, ccHover, desktopGoto, desktopsGet, mixerList, mixerSetMute, mixerSetVolume, netInfo, openSettingsPage, outdevList, outdevSet, requestState, setVolume, taskView,
+  toggleMute, useEvent, wifiGet, wifiSet, type BtState, type Desktops, type Display, type Layout, type MixerApp, type NetInfo, type SystemState, type Wifi,
 } from "../lib/ipc";
 import { useGlass } from "../lib/useGlass";
 import { BtIcon } from "../widgets/BtIcons";
@@ -67,6 +67,8 @@ export function ControlCenter() {
   const volAt = useRef(0);
   const [vol, setVol] = useState<number | null>(null);
   const brAt = useRef(0);
+  const [apps, setApps] = useState<MixerApp[]>([]);
+  const appAt = useRef(0);
 
   useEffect(() => {
     const t = setTimeout(() => void requestState(), 300);
@@ -91,6 +93,7 @@ export function ControlCenter() {
       void netInfo().then((s) => live && setNet(s));
       void desktopsGet().then((s) => live && setDesk(s));
       void outdevList().then((s) => live && setOuts(s));
+      void mixerList().then((s) => live && Date.now() - appAt.current > 800 && setApps(s));
     };
     load();
     const t = setInterval(load, 2000);
@@ -141,6 +144,11 @@ export function ControlCenter() {
     brAt.current = Date.now();
     setBright((b) => b.map((d) => (d.index === index ? { ...d, percent } : d)));
     sendBr(index, percent);
+  };
+
+  const patchApp = (id: string, p: Partial<MixerApp>) => {
+    appAt.current = Date.now();
+    setApps((a) => a.map((x) => (x.id === id ? { ...x, ...p } : x)));
   };
 
   const wired = sys.network === "ethernet";
@@ -237,6 +245,32 @@ export function ControlCenter() {
             icon={<button className="cc-mute" aria-label={sys.muted ? "Sesi aç" : "Sustur"} onClick={(e) => { e.preventDefault(); void toggleMute(); }}><SpeakerIcon level={sys.muted || sys.volume === 0 ? "mute" : sys.volume < 50 ? "low" : "high"} size={16} /></button>}
             label="Ses"
           />
+          {apps.length > 0 && (
+            <div className="cc-apps">
+              {apps.map((a) => (
+                <div key={a.id} className={`cc-disp${a.muted ? " muted" : ""}`}>
+                  <span className="cc-disp-n">
+                    <span>{a.name}</span>
+                    <i>{a.muted ? "Sessiz" : `${a.volume}%`}</i>
+                  </span>
+                  <Slider
+                    value={a.muted ? 0 : a.volume}
+                    onChange={(v) => {
+                      patchApp(a.id, { volume: v, muted: false });
+                      if (a.muted) void mixerSetMute(a.id, false);
+                      void mixerSetVolume(a.id, v);
+                    }}
+                    icon={
+                      <button className="cc-mute" aria-label={a.muted ? `${a.name} sesini aç` : `${a.name} uygulamasını sustur`} onClick={(e) => { e.preventDefault(); patchApp(a.id, { muted: !a.muted }); void mixerSetMute(a.id, !a.muted); }}>
+                        {a.icon ? <img src={a.icon} width={18} height={18} alt="" draggable={false} /> : <SpeakerIcon level={a.muted ? "mute" : "high"} size={16} />}
+                      </button>
+                    }
+                    label={`${a.name} sesi`}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
           {more === "out" && (
             <div className="cc-list in-sec">
               {outs.map((o) => (

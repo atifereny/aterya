@@ -16,6 +16,14 @@ use windows::Win32::{
 };
 
 static WIN_DOWN: AtomicBool = AtomicBool::new(false);
+static WIN_NUMBERS: AtomicBool = AtomicBool::new(true);
+static ALT_SPACE: AtomicBool = AtomicBool::new(true);
+
+/// Takes over which shortcuts are switched on; a switched-off one goes to Windows untouched.
+pub fn apply(c: &crate::config::Config) {
+    WIN_NUMBERS.store(c.win_numbers.unwrap_or(true), Ordering::Relaxed);
+    ALT_SPACE.store(c.alt_space.unwrap_or(true), Ordering::Relaxed);
+}
 
 fn held(vk: VIRTUAL_KEY) -> bool {
     unsafe { GetAsyncKeyState(vk.0 as i32) < 0 }
@@ -43,7 +51,7 @@ unsafe extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             }
             return LRESULT(1);
         }
-        if vk == 0x20 && held(VK_MENU) && !held(VK_SHIFT) && !held(VK_CONTROL) && !WIN_DOWN.load(Ordering::Relaxed) {
+        if vk == 0x20 && ALT_SPACE.load(Ordering::Relaxed) && held(VK_MENU) && !held(VK_SHIFT) && !held(VK_CONTROL) && !WIN_DOWN.load(Ordering::Relaxed) {
             // Alt+Space: the search card (instead of the window menu).
             if down {
                 // A harmless key while Alt is held: without it the app in front sees a lone Alt tap when Alt is released,
@@ -56,7 +64,7 @@ unsafe extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         if k.flags.0 & LLKHF_INJECTED.0 == 0 {
             if vk == VK_LWIN.0 as u32 || vk == VK_RWIN.0 as u32 {
                 WIN_DOWN.store(down, Ordering::Relaxed);
-            } else if WIN_DOWN.load(Ordering::Relaxed) && (0x30..=0x39).contains(&vk) && !held(VK_SHIFT) && !held(VK_CONTROL) && !held(VK_MENU) {
+            } else if WIN_NUMBERS.load(Ordering::Relaxed) && WIN_DOWN.load(Ordering::Relaxed) && (0x30..=0x39).contains(&vk) && !held(VK_SHIFT) && !held(VK_CONTROL) && !held(VK_MENU) {
                 let n = if vk == 0x30 { 9 } else { (vk - 0x31) as usize };
                 if let Some(id) = crate::apps::tracker::nth_id(n) {
                     if down {
@@ -74,11 +82,14 @@ unsafe extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
 }
 
 pub fn start() {
+    if let Ok(c) = crate::settings::current() {
+        apply(&c);
+    }
     std::thread::spawn(|| unsafe {
         if let Err(e) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook), None, 0) {
             return log::warn!("[hotkeys] keyboard hook failed: {e}");
         }
-        log::info!("[hotkeys] Win+1..0 active");
+        log::info!("[hotkeys] keyboard hook active");
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             DispatchMessageW(&msg);

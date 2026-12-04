@@ -21,7 +21,7 @@ fn dialog(save: bool, owner: isize, name: &str) -> Option<PathBuf> {
     for (i, u) in name.encode_utf16().take(260).enumerate() {
         file[i] = u;
     }
-    let filter: Vec<u16> = "Aterya yedeği (*.json)\0*.json\0\0".encode_utf16().collect();
+    let filter: Vec<u16> = "ErenOS yedeği (*.json)\0*.json\0\0".encode_utf16().collect();
     let title: Vec<u16> = (if save { "Ayarları dışa aktar" } else { "Yedekten yükle" }).encode_utf16().chain(Some(0)).collect();
     let ext: Vec<u16> = "json\0".encode_utf16().collect();
     let mut ofn = OPENFILENAMEW {
@@ -64,7 +64,7 @@ pub async fn backup_export(app: AppHandle) -> Result<String, String> {
     let owner = settings_hwnd(&app);
     tauri::async_runtime::spawn_blocking(move || {
         let t = unsafe { GetLocalTime() };
-        let name = format!("aterya-yedek-{:04}-{:02}-{:02}.json", t.wYear, t.wMonth, t.wDay);
+        let name = format!("erenos-yedek-{:04}-{:02}-{:02}.json", t.wYear, t.wMonth, t.wDay);
         let Some(path) = dialog(true, owner, &name) else { return Ok(String::new()) };
         std::fs::write(&path, bundle()?).map_err(|e| e.to_string())?;
         Ok(path.display().to_string())
@@ -80,16 +80,16 @@ pub async fn backup_import(app: AppHandle) -> Result<String, String> {
     let picked = tauri::async_runtime::spawn_blocking(move || dialog(false, owner, "")).await.map_err(|e| e.to_string())?;
     let Some(path) = picked else { return Ok(String::new()) };
     if std::fs::metadata(&path).map_err(|e| e.to_string())?.len() > MAX_BYTES {
-        return Err("Dosya çok büyük, bir Aterya yedeği değil gibi görünüyor.".into());
+        return Err("Dosya çok büyük, bir ErenOS yedeği değil gibi görünüyor.".into());
     }
     let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     apply(&app, &text)
 }
 
 fn apply(app: &AppHandle, text: &str) -> Result<String, String> {
-    let v: serde_json::Value = serde_json::from_str(text).map_err(|_| "Bu dosya bir Aterya yedeği değil (JSON okunamadı).".to_string())?;
+    let v: serde_json::Value = serde_json::from_str(text).map_err(|_| "Bu dosya bir ErenOS yedeği değil (JSON okunamadı).".to_string())?;
     if v.get("aterya").and_then(|f| f.as_u64()) != Some(FORMAT as u64) {
-        return Err("Bu dosya bir Aterya yedeği değil.".into());
+        return Err("Bu dosya bir ErenOS yedeği değil.".into());
     }
     let mut cfg: Config = serde_json::from_value(v.get("config").cloned().unwrap_or_default()).map_err(|e| format!("Yedekteki ayarlar okunamadı: {e}"))?;
     let path = config::config_path();

@@ -144,6 +144,15 @@ export function TopBar() {
     window.addEventListener("contextmenu", close, true);
     return () => window.removeEventListener("contextmenu", close, true);
   }, []);
+  useEffect(() => {
+    // No hover tooltips anywhere on the bar. The dock's own widgets are reused here and carry `title`s, so they are
+    // stripped from the page as they appear instead of in every widget.
+    const strip = () => document.querySelectorAll(".topbar [title]").forEach((e) => e.removeAttribute("title"));
+    const mo = new MutationObserver(strip);
+    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
+    strip();
+    return () => mo.disconnect();
+  }, []);
   const last = useRef<AppEntry | null>(null);
   const front = apps.find((a) => a.focused);
   if (front) last.current = front;

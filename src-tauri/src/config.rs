@@ -216,6 +216,9 @@ pub struct Config {
     pub prayer_lead: Option<u32>,
     /// App icons lift and grow under the pointer; missing means on.
     pub hover_lift: Option<bool>,
+    /// Win+1..0 and Alt+Space; on unless switched off.
+    pub win_numbers: Option<bool>,
+    pub alt_space: Option<bool>,
     /// The clock widget shows the date next to the time; missing means yes.
     pub clock_date: Option<bool>,
     /// Thickness of the divider lines on the dock in px (1..=6); missing means 1.

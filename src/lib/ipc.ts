@@ -325,6 +325,8 @@ export interface Settings {
   prayerNotify: boolean;
   prayerLead: number;
   hoverLift: boolean;
+  winNumbers: boolean;
+  altSpace: boolean;
   clockDate: boolean;
   batPrefs: Record<string, boolean>;
   dividerWidth: number;
@@ -340,6 +342,7 @@ export interface Settings {
 export const setLook = (radius: number, border: number, text: string, accent: string) => invoke<void>("set_look", { radius, border, text, accent });
 export const setIcons = (size: number, gap: number) => invoke<void>("set_icons", { size, gap });
 export const setDividerWidth = (value: number) => invoke<void>("set_divider_width", { value });
+export const setHotkey = (which: "winNumbers" | "altSpace", on: boolean) => invoke<void>("set_hotkey", { which, on });
 export const setHoverLift = (on: boolean) => invoke<void>("set_hover_lift", { on });
 export const setAutohide = (on: boolean) => invoke<void>("set_autohide", { on });
 export const glassBlur = () => invoke<boolean>("glass_blur");

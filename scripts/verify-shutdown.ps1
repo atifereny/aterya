@@ -26,8 +26,8 @@ $main = $procs | Where-Object { [EndSession]::Wins([uint32]$_.Id).Count -gt 0 } 
 if (-not $main) { Write-Output "FAIL: no running $Name with windows"; exit 1 }
 $wins = [EndSession]::Wins([uint32]$main.Id)
 # Windows visits the windows in no fixed order; the dock window first and last are the two orders that matter.
-$order = @($wins | Sort-Object { $_.Value -ne 'Aterya' })
-if ($Reverse) { $order = @($wins | Sort-Object { $_.Value -eq 'Aterya' }) }
+$order = @($wins | Sort-Object { $_.Value -ne 'ErenOS' })
+if ($Reverse) { $order = @($wins | Sort-Object { $_.Value -eq 'ErenOS' }) }
 
 $slow = 0
 foreach ($w in $wins) {

@@ -21,7 +21,7 @@ public class W{
   public struct R{public int l,t,r,b;}
   public static string Rect(IntPtr h){ if(h==IntPtr.Zero) return "none"; R r; GetWindowRect(h,out r); return IsWindowVisible(h)+" "+r.l+","+r.t+","+r.r+","+r.b; }
   public static string Fg(){ var h=GetForegroundWindow(); var c=new StringBuilder(128); GetClassName(h,c,128); R r; GetWindowRect(h,out r); return c+" "+r.l+","+r.t+","+r.r+","+r.b; }
-  public static IntPtr Dock(uint pid){ IntPtr found=IntPtr.Zero; EnumWindows((h,x)=>{ uint p; GetWindowThreadProcessId(h,out p); if(p==pid){ var t=new StringBuilder(64); GetWindowText(h,t,64); if(t.ToString()=="Aterya"){found=h;return false;} } return true; },IntPtr.Zero); return found; }
+  public static IntPtr Dock(uint pid){ IntPtr found=IntPtr.Zero; EnumWindows((h,x)=>{ uint p; GetWindowThreadProcessId(h,out p); if(p==pid){ var t=new StringBuilder(64); GetWindowText(h,t,64); if(t.ToString()=="ErenOS"){found=h;return false;} } return true; },IntPtr.Zero); return found; }
 }
 "@
 
