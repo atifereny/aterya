@@ -219,7 +219,7 @@ impl Popup {
                 }
             }
         }
-        if activate && self.hover {
+        if activate {
             // Without the focus the page would otherwise stop painting frames (its open animation freezes).
             let _ = win.show();
         }

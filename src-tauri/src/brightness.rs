@@ -23,6 +23,81 @@ pub struct Display {
     /// Position in the left-to-right order; also what `brightness_set` takes.
     index: usize,
     percent: u32,
+    /// The screen's model as its EDID names it ("VG27AQML1A"); empty when unknown.
+    name: String,
+}
+
+/// The monitor name stored in an EDID block: the 0xFC descriptor among the four at offset 54.
+pub fn edid_name(edid: &[u8]) -> Option<String> {
+    for i in 0..4 {
+        let d = edid.get(54 + i * 18..54 + (i + 1) * 18)?;
+        if d[0] == 0 && d[1] == 0 && d[2] == 0 && d[3] == 0xFC {
+            let text: String = d[5..18].iter().take_while(|&&b| b != b'\n' && b != 0).map(|&b| b as char).collect();
+            let t = text.trim();
+            return (!t.is_empty()).then(|| t.to_string());
+        }
+    }
+    None
+}
+
+fn hklm_binary(path: &str, name: &str) -> Option<Vec<u8>> {
+    use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_BINARY, RegGetValueW};
+    use windows::core::HSTRING;
+    let (p, n) = (HSTRING::from(path), HSTRING::from(name));
+    let mut size = 0u32;
+    unsafe {
+        if RegGetValueW(HKEY_LOCAL_MACHINE, &p, &n, RRF_RT_REG_BINARY, None, None, Some(&mut size)).is_err() || size == 0 {
+            return None;
+        }
+        let mut buf = vec![0u8; size as usize];
+        RegGetValueW(HKEY_LOCAL_MACHINE, &p, &n, RRF_RT_REG_BINARY, None, Some(buf.as_mut_ptr() as *mut _), Some(&mut size)).ok().ok()?;
+        buf.truncate(size as usize);
+        Some(buf)
+    }
+}
+
+/// The EDID of the first instance of a monitor model ("DELA0C0") that has one.
+fn model_edid(model: &str) -> Option<Vec<u8>> {
+    use windows::Win32::System::Registry::{HKEY, HKEY_LOCAL_MACHINE, KEY_READ, RegCloseKey, RegEnumKeyExW, RegOpenKeyExW};
+    use windows::core::{HSTRING, PWSTR};
+    let base = format!(r"SYSTEM\CurrentControlSet\Enum\DISPLAY\{model}");
+    unsafe {
+        let mut hk = HKEY::default();
+        if RegOpenKeyExW(HKEY_LOCAL_MACHINE, &HSTRING::from(base.as_str()), None, KEY_READ, &mut hk).is_err() {
+            return None;
+        }
+        let mut found = None;
+        for i in 0.. {
+            let mut buf = [0u16; 256];
+            let mut n = buf.len() as u32;
+            if RegEnumKeyExW(hk, i, Some(PWSTR(buf.as_mut_ptr())), &mut n, None, None, None, None).is_err() {
+                break;
+            }
+            let inst = String::from_utf16_lossy(&buf[..n as usize]);
+            if let Some(b) = hklm_binary(&format!(r"{base}\{inst}\Device Parameters"), "EDID") {
+                found = Some(b);
+                break;
+            }
+        }
+        let _ = RegCloseKey(hk);
+        found
+    }
+}
+
+/// Names of the screens in the same order the brightness list uses (the user's screen numbering).
+fn screen_names() -> Vec<String> {
+    let all = crate::shell::monitors();
+    crate::shell::numbered()
+        .iter()
+        .map(|dev| {
+            all.iter()
+                .find(|m| &m.device == dev)
+                .and_then(|m| m.id.split('-').next().map(str::to_string))
+                .and_then(|model| model_edid(&model))
+                .and_then(|e| edid_name(&e))
+                .unwrap_or_default()
+        })
+        .collect()
 }
 
 unsafe extern "system" fn collect(h: HMONITOR, _: HDC, _: *mut RECT, lp: LPARAM) -> BOOL {
@@ -87,19 +162,20 @@ fn internal_get() -> Option<u32> {
 
 fn get_blocking() -> Vec<Display> {
     let _g = BUSY.lock().unwrap();
+    let names = screen_names();
     let mut v: Vec<Display> = with_all(|ms| {
         ms.iter()
             .enumerate()
             .filter_map(|(index, m)| {
                 read(m).map(|(lo, cur, hi)| {
                     remember(index, lo, hi);
-                    Display { index, percent: cur.saturating_sub(lo) * 100 / (hi - lo) }
+                    Display { index, percent: cur.saturating_sub(lo) * 100 / (hi - lo), name: names.get(index).cloned().unwrap_or_default() }
                 })
             })
             .collect()
     });
     if let Some(percent) = internal_get() {
-        v.push(Display { index: INTERNAL, percent });
+        v.push(Display { index: INTERNAL, percent, name: "Dahili ekran".into() });
     }
     v
 }
@@ -145,4 +221,21 @@ pub async fn brightness_get() -> Vec<Display> {
 #[tauri::command]
 pub async fn brightness_set(index: usize, percent: u32) {
     let _ = tauri::async_runtime::spawn_blocking(move || set_blocking(index, percent)).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::edid_name;
+
+    #[test]
+    fn edid_monitor_name_is_read_from_the_fc_descriptor() {
+        let mut e = vec![0u8; 128];
+        let at = 54 + 18; // the second descriptor
+        e[at + 3] = 0xFC;
+        e[at + 5..at + 5 + 10].copy_from_slice(b"VG27AQML1A");
+        e[at + 15] = b'\n';
+        assert_eq!(edid_name(&e).as_deref(), Some("VG27AQML1A"));
+        assert_eq!(edid_name(&vec![0u8; 128]), None, "no name descriptor");
+        assert_eq!(edid_name(&[0u8; 10]), None, "too short");
+    }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   EVENTS, brightnessGet, brightnessSet, btGet, btSetPower, ccFit, ccHover, desktopGoto, desktopsGet, netInfo, openSettingsPage, outdevList, outdevSet, requestState, setVolume, taskView,
-  toggleMute, useEvent, wifiGet, wifiSet, type BtState, type Desktops, type Layout, type NetInfo, type SystemState, type Wifi,
+  toggleMute, useEvent, wifiGet, wifiSet, type BtState, type Desktops, type Display, type Layout, type NetInfo, type SystemState, type Wifi,
 } from "../lib/ipc";
 import { useGlass } from "../lib/useGlass";
 import { BtIcon } from "../widgets/BtIcons";
@@ -60,7 +60,7 @@ export function ControlCenter() {
   const [wifi, setWifi] = useState<Wifi>({ available: false, on: false });
   const [net, setNet] = useState<NetInfo | null>(null);
   const [desk, setDesk] = useState<Desktops>({ count: 1, current: 0 });
-  const [bright, setBright] = useState<{ index: number; percent: number }[]>([]);
+  const [bright, setBright] = useState<Display[]>([]);
   const [outs, setOuts] = useState<Layout[]>([]);
   const [more, setMore] = useState<"bt" | "out" | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -213,9 +213,14 @@ export function ControlCenter() {
           <b>Ekran</b>
           {bright.length === 0 && <div className="cc-empty">Parlaklığı ayarlanabilen ekran yok</div>}
           {bright.map((d, i) => (
-            <Slider key={d.index} value={d.percent} onChange={(v) => slideBr(d.index, v)} icon={sun} label={`Ekran ${i + 1} parlaklığı`} />
+            <div key={d.index} className="cc-disp">
+              <span className="cc-disp-n">
+                {d.name || `Ekran ${i + 1}`}
+                <i>{d.percent}%</i>
+              </span>
+              <Slider value={d.percent} onChange={(v) => slideBr(d.index, v)} icon={sun} label={`${d.name || `Ekran ${i + 1}`} parlaklığı`} />
+            </div>
           ))}
-          {bright.length > 1 && <span className="cc-hint">Her ekran ayrı ayarlanır</span>}
         </div>
 
         <div className="cc-sec">

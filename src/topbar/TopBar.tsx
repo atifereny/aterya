@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EVENTS, batteryGet, ccHover, hoverClose, setAnchor, panelHover, prayerHover, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
+import { EVENTS, batteryGet, ccHover, hoverClose, searchToggle, setAnchor, panelHover, prayerHover, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
 import { applyLook } from "../lib/look";
 import { MediaCenter } from "./MediaCenter";
 import { WIDGET_INFO } from "../lib/widgets";
@@ -11,6 +11,18 @@ const speed = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB/s` : b >= 1
 const hot = (t: number) => (t >= 85 ? "#f87171" : t >= 70 ? "#fbbf24" : "#34d399");
 
 const STATS: WidgetId[] = ["cpuring", "gpuring", "memory"];
+
+/** The search button: a magnifier; the card opens on a click (Alt+Space does the same). */
+function SearchButton() {
+  return (
+    <span className="tb-cc tb-search" aria-label="Ara" onClick={() => void searchToggle()}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <circle cx="11" cy="11" r="7" />
+        <path d="M20 20l-3.6-3.6" />
+      </svg>
+    </span>
+  );
+}
 
 /** The control center button: two toggles, like macOS. The card opens while the pointer rests on it. */
 function CcButton() {
@@ -170,6 +182,7 @@ export function TopBar() {
                 }
               : {})}
           >
+            {id === "clock" && <SearchButton />}
             {id === "clock" && <CcButton />}
             <Item id={id} />
           </div>

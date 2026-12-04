@@ -59,6 +59,7 @@ export const EVENTS = {
   prayerOpen: "prayer://open",
   netOpen: "net://open",
   ccOpen: "cc://open",
+  searchOpen: "search://open",
   weather: "weather://changed",
   claude: "claude://changed",
   battery: "battery://changed",
@@ -247,6 +248,22 @@ export const taskView = () => invoke<void>("task_view");
 export const openSettingsPage = (page: "wifi" | "bluetooth" | "sound" | "display") => invoke<void>("open_settings_page", { page });
 export const outdevList = () => invoke<Layout[]>("outdev_list");
 export const outdevSet = (id: string) => invoke<void>("outdev_set", { id });
+export interface SearchHit {
+  kind: "app" | "folder" | "file";
+  name: string;
+  detail: string;
+  target: string;
+  iconId: string;
+}
+export const searchQuery = (q: string) => invoke<SearchHit[]>("search_query", { q });
+export const searchApps = () => invoke<SearchHit[]>("search_apps");
+export const searchStatus = () => invoke<{ indexing: boolean; count: number }>("search_status");
+export const searchIcon = (id: string) => invoke<string>("search_icon", { id });
+export const searchOpen = (kind: string, target: string) => invoke<void>("search_open", { kind, target });
+export const searchReveal = (target: string) => invoke<void>("search_reveal", { target });
+export const searchClose = () => invoke<void>("search_close");
+export const searchToggle = () => invoke<void>("search_toggle");
+export const searchFit = (height: number) => invoke<void>("search_fit", { height });
 export const hoverClose = () => invoke<void>("hover_close");
 export const netInfo = () => invoke<NetInfo>("net_info");
 export const netHover = (who: "bar" | "card", on: boolean, iconCx: number, top: boolean) => invoke<void>("net_hover", { who, on, iconCx, top });
@@ -395,8 +412,8 @@ export const claudeRefresh = () => invoke<void>("claude_refresh");
 
 export const restartApp = () => invoke<void>("restart_app");
 export const quitApp = () => invoke<void>("quit_app");
-export type Display = { index: number; percent: number };
-export const brightnessGet = () => sample(() => invoke<Display[]>("brightness_get"), [{ index: 0, percent: 100 }, { index: 1, percent: 100 }, { index: 2, percent: 100 }]);
+export type Display = { index: number; percent: number; name: string };
+export const brightnessGet = () => sample(() => invoke<Display[]>("brightness_get"), [{ index: 0, percent: 100, name: "Ekran 1" }, { index: 1, percent: 100, name: "Ekran 2" }, { index: 2, percent: 100, name: "Ekran 3" }]);
 export const brightnessSet = (index: number, percent: number) => invoke<void>("brightness_set", { index, percent });
 export type Chip = { load?: number | null; temp?: number | null; power?: number | null };
 export type Mem = { used: number; total: number };
