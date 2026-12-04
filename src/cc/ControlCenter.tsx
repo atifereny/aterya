@@ -7,6 +7,14 @@ import { useGlass } from "../lib/useGlass";
 import { BtIcon } from "../widgets/BtIcons";
 import { NetworkIcon, SpeakerIcon } from "../widgets/icons";
 
+/** "Hoparlör (PRO X 2 LIGHTSPEED)" -> "PRO X 2 LIGHTSPEED"; "VG27AQML1A (NVIDIA High Definition Audio)" -> "VG27AQML1A". */
+function deviceName(full: string): string {
+  const m = full.match(/^(.*?)\s*\((.*)\)\s*$/);
+  if (!m) return full;
+  const generic = /^(hoparlör(ler)?|kulaklık(lar)?|kulaklık|mikrofon|dijital çıkış|speakers?|headphones?|headset|digital output)$/i;
+  return generic.test(m[1].trim()) || !m[1].trim() ? m[2] : m[1].trim();
+}
+
 const ico = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 /** One tile: a round glyph, a title and a line under it; lit when `on`. */
@@ -82,7 +90,6 @@ export function ControlCenter() {
       void wifiGet().then((s) => live && setWifi(s));
       void netInfo().then((s) => live && setNet(s));
       void desktopsGet().then((s) => live && setDesk(s));
-      void brightnessGet().then((s) => live && Date.now() - brAt.current > 800 && setBright(s));
       void outdevList().then((s) => live && setOuts(s));
     };
     load();
@@ -90,6 +97,16 @@ export function ControlCenter() {
     return () => {
       live = false;
       clearInterval(t);
+    };
+  }, [open]);
+
+  // Brightness is slow to read (every display answers over DDC/CI): once per opening, never while a slider is in use.
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void brightnessGet().then((s) => live && Date.now() - brAt.current > 800 && setBright(s));
+    return () => {
+      live = false;
     };
   }, [open]);
 
@@ -102,10 +119,28 @@ export function ControlCenter() {
     setVol(v);
     void setVolume(v);
   };
+  // One change in flight per display; while it runs only the newest value is kept, then sent.
+  const brBusy = useRef<Record<number, boolean>>({});
+  const brNext = useRef<Record<number, number>>({});
+  const sendBr = (index: number, percent: number) => {
+    if (brBusy.current[index]) {
+      brNext.current[index] = percent;
+      return;
+    }
+    brBusy.current[index] = true;
+    void brightnessSet(index, percent).finally(() => {
+      brBusy.current[index] = false;
+      const next = brNext.current[index];
+      if (next != null) {
+        delete brNext.current[index];
+        sendBr(index, next);
+      }
+    });
+  };
   const slideBr = (index: number, percent: number) => {
     brAt.current = Date.now();
     setBright((b) => b.map((d) => (d.index === index ? { ...d, percent } : d)));
-    void brightnessSet(index, percent);
+    sendBr(index, percent);
   };
 
   const wired = sys.network === "ethernet";
@@ -187,7 +222,7 @@ export function ControlCenter() {
           <div className="cc-sec-h">
             <b>Ses</b>
             <button className="cc-link" onClick={() => setMore(more === "out" ? null : "out")}>
-              {out ? out.name.replace(/\s*\(.*\)\s*$/, "") || out.name : "Çıkış"}
+              {out ? deviceName(out.name) : "Çıkış"}
               {chevDown(more === "out")}
             </button>
           </div>

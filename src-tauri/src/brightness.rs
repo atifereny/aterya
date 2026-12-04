@@ -90,13 +90,29 @@ fn get_blocking() -> Vec<Display> {
     let mut v: Vec<Display> = with_all(|ms| {
         ms.iter()
             .enumerate()
-            .filter_map(|(index, m)| read(m).map(|(lo, cur, hi)| Display { index, percent: cur.saturating_sub(lo) * 100 / (hi - lo) }))
+            .filter_map(|(index, m)| {
+                read(m).map(|(lo, cur, hi)| {
+                    remember(index, lo, hi);
+                    Display { index, percent: cur.saturating_sub(lo) * 100 / (hi - lo) }
+                })
+            })
             .collect()
     });
     if let Some(percent) = internal_get() {
         v.push(Display { index: INTERNAL, percent });
     }
     v
+}
+
+/// (min, max) of each monitor's brightness range by index, learned on the first read: a change then needs no read.
+static RANGES: std::sync::Mutex<Vec<Option<(u32, u32)>>> = std::sync::Mutex::new(Vec::new());
+
+fn remember(index: usize, lo: u32, hi: u32) {
+    let mut r = RANGES.lock().unwrap_or_else(|e| e.into_inner());
+    if r.len() <= index {
+        r.resize(index + 1, None);
+    }
+    r[index] = Some((lo, hi));
 }
 
 fn set_blocking(index: usize, pct: u32) {
@@ -108,9 +124,12 @@ fn set_blocking(index: usize, pct: u32) {
         ));
         return;
     }
+    let known = RANGES.lock().unwrap_or_else(|e| e.into_inner()).get(index).copied().flatten();
     with_all(|ms| {
         if let Some(m) = ms.get(index) {
-            if let Some((lo, _, hi)) = read(m) {
+            let range = known.or_else(|| read(m).map(|(lo, _, hi)| (lo, hi)));
+            if let Some((lo, hi)) = range {
+                remember(index, lo, hi);
                 unsafe { SetMonitorBrightness(m.hPhysicalMonitor, lo + pct * (hi - lo) / 100) };
             }
         }
