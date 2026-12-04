@@ -7,19 +7,32 @@ const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`;
 const mb = (b: number) => (b >= 1024 ** 3 ? gb(b) : `${Math.round(b / 1024 ** 2)} MB`);
 const speed = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB/s` : b >= 1e3 ? `${Math.round(b / 1e3)} KB/s` : `${Math.round(b)} B/s`);
 
-function Bar({ label, pct, right, color }: { label: string; pct: number; right: string; color: string }) {
+/** One gauge tile: a round glyph, the number and a thick bar. The bar turns amber / red only when the load is high. */
+function Gauge({ icon, label, big, small, pct }: { icon: React.ReactNode; label: string; big: string; small?: string; pct: number }) {
+  const hot = pct >= 90 ? " hot" : pct >= 75 ? " warm" : "";
   return (
-    <div className="pn-bar">
-      <div className="pn-bar-h">
-        <span>{label}</span>
-        <b>{right}</b>
+    <div className="sy-tile">
+      <span className="sy-dot">{icon}</span>
+      <div className="sy-tt">
+        <span className="sy-lab">{label}</span>
+        <b className="sy-big">{big}</b>
+        {small && <em>{small}</em>}
       </div>
-      <div className="pn-track">
-        <i style={{ width: `${Math.min(100, Math.max(0, pct))}%`, background: color }} />
+      <div className={`sy-bar${hot}`}>
+        <i style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
       </div>
     </div>
   );
 }
+
+const ic = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+const I = {
+  cpu: <svg width="18" height="18" viewBox="0 0 24 24" {...ic}><rect x="6" y="6" width="12" height="12" rx="2.5" /><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" /></svg>,
+  gpu: <svg width="18" height="18" viewBox="0 0 24 24" {...ic}><rect x="2.5" y="7" width="19" height="10" rx="2.5" /><circle cx="9" cy="12" r="2.4" /><path d="M15 10v4M18 10v4" /></svg>,
+  ram: <svg width="18" height="18" viewBox="0 0 24 24" {...ic}><rect x="3" y="8" width="18" height="8" rx="1.8" /><path d="M7 8v8M12 8v8M17 8v8M6 19v-3M18 19v-3" /></svg>,
+  down: <svg width="14" height="14" viewBox="0 0 24 24" {...ic}><path d="M12 4v14M6 13l6 6 6-6" /></svg>,
+  up: <svg width="14" height="14" viewBox="0 0 24 24" {...ic}><path d="M12 20V6M6 11l6-6 6 6" /></svg>,
+};
 
 /** What the panel shows; sample values stand in for the real ones in the settings preview. */
 export const SAMPLE: { s: Sensors; top: Top } = {
@@ -33,7 +46,6 @@ export const SAMPLE: { s: Sensors; top: Top } = {
 /** The panel's content: date, load bars, busiest apps. `live` makes the rows and the button work. */
 export function PanelView({ s, top, live, boxRef }: { s: Sensors; top: Top; live: boolean; boxRef?: React.Ref<HTMLDivElement> }) {
   const ram = s.ram.total > 0 ? (s.ram.used / s.ram.total) * 100 : 0;
-  const temp = (t?: number | null) => (t != null ? ` · ${Math.round(t)}°` : "");
   const pct = (l?: number | null) => (l != null ? `${Math.round(l)}%` : "—");
   const row = (r: { name: string; icon: string }, value: string) => (
     <button key={r.name} className="pn-row" onClick={() => live && void openTaskManager()}>
@@ -46,28 +58,28 @@ export function PanelView({ s, top, live, boxRef }: { s: Sensors; top: Top; live
     <div ref={boxRef} className="pn-box">
       <div className="pn-head">
         <b className="pn-title">Sistem</b>
-        <span className="pn-date">{s.hwinfo ? "İşlemci, ekran kartı ve bellek" : "Sıcaklık için HWiNFO gerekli"}</span>
+        <span className="pn-date">{s.hwinfo ? "Anlık durum" : "Sıcaklık için HWiNFO gerekli"}</span>
       </div>
-      <Bar label="İşlemci" pct={s.cpu.load ?? 0} right={`${pct(s.cpu.load)}${temp(s.cpu.temp)}`} color="#7aa2ff" />
-      <Bar label="Ekran kartı" pct={s.gpu.load ?? 0} right={`${pct(s.gpu.load)}${temp(s.gpu.temp)}`} color="#c084fc" />
-      <Bar label="Bellek" pct={ram} right={`${gb(s.ram.used)} / ${gb(s.ram.total)}`} color="#34d399" />
-      <div className="pn-net">
-        <span>↓ {speed(s.down ?? 0)}</span>
-        <span>↑ {speed(s.up ?? 0)}</span>
+      <div className="sy-grid">
+        <Gauge icon={I.cpu} label="İşlemci" big={pct(s.cpu.load)} small={s.cpu.temp != null ? `${Math.round(s.cpu.temp)}°C` : undefined} pct={s.cpu.load ?? 0} />
+        <Gauge icon={I.gpu} label="Ekran kartı" big={pct(s.gpu.load)} small={s.gpu.temp != null ? `${Math.round(s.gpu.temp)}°C` : undefined} pct={s.gpu.load ?? 0} />
+        <Gauge icon={I.ram} label="Bellek" big={`${(s.ram.used / 1024 ** 3).toFixed(1)} GB`} small={`/ ${gb(s.ram.total)}`} pct={ram} />
       </div>
-      <div className="mx-sep" />
-      <div className="pn-cols">
-        <div className="pn-col">
+      <div className="sy-net">
+        <span>{I.down} {speed(s.down ?? 0)}</span>
+        <span>{I.up} {speed(s.up ?? 0)}</span>
+      </div>
+      <div className="sy-cols">
+        <div className="sy-col">
           <div className="pn-h">En çok işlemci</div>
           {top.cpu.slice(0, 3).map((r) => row(r, `${r.value.toFixed(1)}%`))}
         </div>
-        <div className="pn-col">
+        <div className="sy-col">
           <div className="pn-h">En çok bellek</div>
           {top.ram.slice(0, 3).map((r) => row(r, mb(r.value)))}
         </div>
       </div>
-      <div className="mx-sep" />
-      <button className="cal-btn pn-notif" onClick={() => live && void openNotifications()}>
+      <button className="sy-btn" onClick={() => live && void openNotifications()}>
         Windows bildirimleri
       </button>
     </div>
@@ -106,7 +118,7 @@ export function PanelPopup() {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => void panelFit(el.offsetHeight + 30));
+    const ro = new ResizeObserver(() => void panelFit(el.offsetHeight));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
