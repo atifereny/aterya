@@ -162,6 +162,7 @@ pub fn run() {
             sensors::start();
             hotkeys::start();
             search::start(app.handle().clone());
+            prayer::start(app.handle().clone());
             topapps::start();
             media::start(app.handle().clone());
             media::start_sessions(app.handle().clone());
@@ -191,6 +192,7 @@ pub fn run() {
                 panel::warm(&h);
                 mediacard::warm(&h);
                 prayer::warm(&h);
+                prayer::warm_notice(&h);
                 net::warm(&h);
                 controlcenter::warm(&h);
                 search::warm(&h);
@@ -199,7 +201,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![state::request_state, media::media_control, media::media_session_control, media::media_volume_get, media::media_timeline, media::media_seek, media::media_shuffle, media::media_repeat, media::media_open_app, mediacard::media_card_hover, mediacard::media_card_fit, prayer::prayer_hover, prayer::prayer_fit, prayer::prayer_times, popup::hover_close, net::net_hover, search::search_query, search::search_apps, search::search_status, search::search_icon, search::search_open, search::search_reveal, search::search_close, search::search_toggle, search::search_fit, controlcenter::cc_hover, controlcenter::cc_fit, controlcenter::wifi_get, controlcenter::wifi_set, controlcenter::desktops_get, controlcenter::desktop_goto, controlcenter::task_view, controlcenter::open_settings_page, langpop::outdev_list, langpop::outdev_set, net::net_fit, net::net_info, net::net_open_settings, media::media_volume_set, media::media_mute_set,
+        .invoke_handler(tauri::generate_handler![state::request_state, media::media_control, media::media_session_control, media::media_volume_get, media::media_timeline, media::media_seek, media::media_shuffle, media::media_repeat, media::media_open_app, mediacard::media_card_hover, mediacard::media_card_fit, prayer::prayer_hover, prayer::prayer_fit, prayer::prayer_times, prayer::prayer_note_fit, prayer::prayer_note_test, prayer::prayer_note_close, settings::set_prayer_notify, popup::hover_close, net::net_hover, search::search_query, search::search_apps, search::search_status, search::search_icon, search::search_open, search::search_reveal, search::search_close, search::search_toggle, search::search_fit, controlcenter::cc_hover, controlcenter::cc_fit, controlcenter::wifi_get, controlcenter::wifi_set, controlcenter::desktops_get, controlcenter::desktop_goto, controlcenter::task_view, controlcenter::open_settings_page, langpop::outdev_list, langpop::outdev_set, net::net_fit, net::net_info, net::net_open_settings, media::media_volume_set, media::media_mute_set,
             system::set_volume,
             system::toggle_mute,
             system::open_quick_settings,

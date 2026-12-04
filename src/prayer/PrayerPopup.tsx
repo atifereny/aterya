@@ -9,17 +9,16 @@ const toDate = (date: string, hhmm: string) => {
   const [h, mi] = hhmm.split(":").map(Number);
   return new Date(y, m - 1, d, h, mi, 0);
 };
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
 const hms = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return { h, m, s: s % 60, text: `${h}:${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}` };
+  return { h: Math.floor(s / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
 };
 
 /** One small glyph per prayer: night, sunrise, noon, afternoon, sunset. */
-function Glyph({ k }: { k: string }) {
-  const p = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+export function Glyph({ k, size = 18 }: { k: string; size?: number }) {
+  const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
   if (k === "imsak" || k === "yatsi") return <svg {...p}><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" /></svg>;
   if (k === "gunes") return <svg {...p}><path d="M3 18h18M7 18a5 5 0 0110 0M12 4v4M4.6 9.6l2.1 2.1M19.4 9.6l-2.1 2.1" /></svg>;
   if (k === "ogle") return <svg {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>;
@@ -50,7 +49,7 @@ export function PrayerPopup() {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => void prayerFit(el.offsetHeight + 24));
+    const ro = new ResizeObserver(() => void prayerFit(el.offsetHeight));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -64,20 +63,17 @@ export function PrayerPopup() {
     return { slots, after, today: today.date };
   }, [data]);
 
-  let nextI = -1;
   let next: Slot | null = null;
   let prev: Slot | null = null;
   if (model) {
-    nextI = model.slots.findIndex((s) => s.at > now);
-    next = nextI >= 0 ? model.slots[nextI] : model.after;
-    prev = nextI > 0 ? model.slots[nextI - 1] : nextI < 0 ? model.slots[model.slots.length - 1] : null;
+    const i = model.slots.findIndex((s) => s.at > now);
+    next = i >= 0 ? model.slots[i] : model.after;
+    prev = i > 0 ? model.slots[i - 1] : i < 0 ? model.slots[model.slots.length - 1] : null;
   }
   const left = next ? hms(next.at.getTime() - now.getTime()) : null;
-  // Progress from the last prayer to the next; before the first one of the day, from midnight.
-  const from = prev ? prev.at.getTime() : model ? toDate(model.today, "00:00").getTime() : 0;
-  const frac = next && left ? Math.min(1, Math.max(0, (now.getTime() - from) / Math.max(1, next.at.getTime() - from))) : 0;
-  const R = 34;
-  const C = 2 * Math.PI * R;
+  // Progress runs from the last time to the next one; before the first time of the day, from the evening before.
+  const from = prev ? prev.at.getTime() : model ? model.slots[model.slots.length - 1].at.getTime() - 86400000 : 0;
+  const frac = next ? Math.min(1, Math.max(0, (now.getTime() - from) / Math.max(1, next.at.getTime() - from))) : 0;
   const soon = !!left && left.h === 0 && left.m < 15;
 
   return (
@@ -86,47 +82,38 @@ export function PrayerPopup() {
         {!model && <div className="pr-empty">{err ? "Vakitler alınamadı" : "Vakitler yükleniyor…"}</div>}
         {model && next && left && (
           <>
-            <div className="pr-hero">
-              <div className={`pr-ring${soon ? " soon" : ""}`}>
-                <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden>
-                  <circle cx="42" cy="42" r={R} fill="none" stroke="currentColor" strokeOpacity="0.14" strokeWidth="6" />
-                  <circle cx="42" cy="42" r={R} fill="none" stroke="url(#prg)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${C * frac} ${C}`} transform="rotate(-90 42 42)" style={{ transition: "stroke-dasharray 900ms linear" }} />
-                  <defs>
-                    <linearGradient id="prg" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor="#7aa2ff" />
-                      <stop offset="100%" stopColor="#34d399" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-                <div className="pr-ring-mid">
-                  <b>{left.h > 0 ? `${left.h}:${String(left.m).padStart(2, "0")}` : `${left.m}:${String(left.s).padStart(2, "0")}`}</b>
-                  <i>{left.h > 0 ? "sa : dk" : "dk : sn"}</i>
-                </div>
+            <div className="pr-top">
+              <div className="pr-head">
+                <b>Namaz vakitleri</b>
+                <span>{data?.city}</span>
               </div>
-              <div className="pr-next" key={next.key}>
-                <span className="pr-label">Sonraki vakit</span>
-                <b className="pr-name">{next.name}</b>
-                <span className="pr-at">{String(next.at.getHours()).padStart(2, "0")}:{String(next.at.getMinutes()).padStart(2, "0")} · {left.text} kaldı</span>
+              <div className={`pr-hero${soon ? " soon" : ""}`}>
+                <span className="pr-dot"><Glyph k={next.key} size={22} /></span>
+                <div className="pr-next" key={next.key}>
+                  <span className="pr-label">Sonraki vakit</span>
+                  <b className="pr-name">{next.name}</b>
+                </div>
+                <div className="pr-count">
+                  <b>{left.h > 0 ? `${left.h}:${String(left.m).padStart(2, "0")}` : `${left.m}:${String(left.s).padStart(2, "0")}`}</b>
+                  <em>{left.h > 0 ? "saat · dk" : "dk · sn"}</em>
+                </div>
+                <div className="pr-bar"><i style={{ width: `${frac * 100}%` }} /></div>
               </div>
             </div>
             <div className="pr-list">
-              {model.slots.map((s, i) => {
-                const state = next && s.key === next.key && s.at === next.at ? "next" : s.at <= now ? "past" : "later";
+              {model.slots.map((s) => {
+                const state = s.key === next!.key && s.at === next!.at ? "next" : s.at <= now ? "past" : "later";
                 return (
                   <div key={s.key} className={`pr-row ${state}`}>
-                    <span className="pr-ic"><Glyph k={s.key} /></span>
+                    <span className="pr-ic"><Glyph k={s.key} size={16} /></span>
                     <span className="pr-rn">{s.name}</span>
-                    <b>{String(s.at.getHours()).padStart(2, "0")}:{String(s.at.getMinutes()).padStart(2, "0")}</b>
+                    <b>{hhmm(s.at)}</b>
                     {state === "past" && <svg className="pr-ok" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
-                    {i < 0 && null}
                   </div>
                 );
               })}
             </div>
-            <div className="pr-foot">
-              <span>{data?.city}</span>
-              <span>Diyanet hesabı</span>
-            </div>
+            <div className="pr-foot">Diyanet hesabı · {hhmm(now)}</div>
           </>
         )}
       </div>

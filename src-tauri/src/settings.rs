@@ -27,6 +27,8 @@ pub topbar: bool,
 pub panel_opacity: f64,
 pub topbar_scale: f64,
 pub topbar_media: bool,
+pub prayer_notify: bool,
+pub prayer_lead: u32,
     pub hover_lift: bool,
     pub clock_date: bool,
     pub bat_prefs: std::collections::HashMap<String, bool>,
@@ -93,7 +95,7 @@ pub(crate) fn current() -> Result<Config, String> {
 pub(crate) fn save_and_emit(app: &AppHandle, cfg: &Config) -> Result<(), String> {
     let r = cfg.save(&config::config_path());
     r.map_err(|e| e.to_string())?;
-    let _ = app.emit("settings://changed", Settings { layout: cfg.layout.clone(), theme: cfg.theme.clone(), bring_to_main: cfg.bring_to_main, bring_key: cfg.bring_key.clone(), floating: cfg.floating.clone(), scales: cfg.scales.clone(), top_scales: cfg.top_scales.clone(), brightness_layout: cfg.brightness_layout.clone(), indicator: cfg.indicator.clone(), start_icon: cfg.start_icon.clone(), dock_monitor: cfg.dock_monitor.clone(), dock_edge: edge_name(cfg), dock_scale: dock_scale(cfg), dock_gap: dock_gap(cfg), dock_autohide: cfg.dock_autohide, topbar: cfg.topbar, panel_opacity: panel_opacity(cfg), topbar_scale: topbar_scale(cfg), topbar_media: cfg.topbar_media.unwrap_or(true), hover_lift: cfg.hover_lift.unwrap_or(true), clock_date: cfg.clock_date.unwrap_or(true), bat_prefs: cfg.bat_prefs.clone(), divider_width: divider_width(cfg), icon_size: icon_size(cfg), icon_gap: icon_gap(cfg), dock_radius: dock_radius(cfg), dock_border: dock_border(cfg), dock_text: valid_color(&cfg.dock_text), dock_accent: valid_color(&cfg.dock_accent), auto_update_check: cfg.auto_update_check.unwrap_or(true), auto_update_install: cfg.auto_update_install });
+    let _ = app.emit("settings://changed", Settings { layout: cfg.layout.clone(), theme: cfg.theme.clone(), bring_to_main: cfg.bring_to_main, bring_key: cfg.bring_key.clone(), floating: cfg.floating.clone(), scales: cfg.scales.clone(), top_scales: cfg.top_scales.clone(), brightness_layout: cfg.brightness_layout.clone(), indicator: cfg.indicator.clone(), start_icon: cfg.start_icon.clone(), dock_monitor: cfg.dock_monitor.clone(), dock_edge: edge_name(cfg), dock_scale: dock_scale(cfg), dock_gap: dock_gap(cfg), dock_autohide: cfg.dock_autohide, topbar: cfg.topbar, panel_opacity: panel_opacity(cfg), topbar_scale: topbar_scale(cfg), topbar_media: cfg.topbar_media.unwrap_or(true), prayer_notify: cfg.prayer_notify.unwrap_or(true), prayer_lead: cfg.prayer_lead.unwrap_or(10).min(60), hover_lift: cfg.hover_lift.unwrap_or(true), clock_date: cfg.clock_date.unwrap_or(true), bat_prefs: cfg.bat_prefs.clone(), divider_width: divider_width(cfg), icon_size: icon_size(cfg), icon_gap: icon_gap(cfg), dock_radius: dock_radius(cfg), dock_border: dock_border(cfg), dock_text: valid_color(&cfg.dock_text), dock_accent: valid_color(&cfg.dock_accent), auto_update_check: cfg.auto_update_check.unwrap_or(true), auto_update_install: cfg.auto_update_install });
     Ok(())
 }
 
@@ -105,7 +107,7 @@ pub fn get_settings() -> Settings {
     let po = panel_opacity(&c);
     let ts = topbar_scale(&c);
     let tm = c.topbar_media.unwrap_or(true);
-    Settings { layout: c.layout.sanitized(), theme: c.theme.sanitized(), bring_to_main: c.bring_to_main, bring_key: c.bring_key, floating: c.floating, scales: c.scales, top_scales: c.top_scales, brightness_layout: c.brightness_layout, indicator: c.indicator.clone(), dock_monitor: c.dock_monitor.clone(), dock_edge: edge, dock_scale: ds, dock_gap: dg, dock_autohide: c.dock_autohide, topbar: c.topbar, panel_opacity: po, topbar_scale: ts, topbar_media: tm, hover_lift: c.hover_lift.unwrap_or(true), clock_date: c.clock_date.unwrap_or(true), bat_prefs: c.bat_prefs.clone(), divider_width: dw, icon_size: isz, icon_gap: igp, dock_radius: dr, dock_border: db, dock_text: valid_color(&c.dock_text), dock_accent: valid_color(&c.dock_accent), auto_update_check: c.auto_update_check.unwrap_or(true), auto_update_install: c.auto_update_install, start_icon: c.start_icon.clone() }
+    Settings { layout: c.layout.sanitized(), theme: c.theme.sanitized(), bring_to_main: c.bring_to_main, bring_key: c.bring_key, floating: c.floating, scales: c.scales, top_scales: c.top_scales, brightness_layout: c.brightness_layout, indicator: c.indicator.clone(), dock_monitor: c.dock_monitor.clone(), dock_edge: edge, dock_scale: ds, dock_gap: dg, dock_autohide: c.dock_autohide, topbar: c.topbar, panel_opacity: po, topbar_scale: ts, topbar_media: tm, prayer_notify: c.prayer_notify.unwrap_or(true), prayer_lead: c.prayer_lead.unwrap_or(10).min(60), hover_lift: c.hover_lift.unwrap_or(true), clock_date: c.clock_date.unwrap_or(true), bat_prefs: c.bat_prefs.clone(), divider_width: dw, icon_size: isz, icon_gap: igp, dock_radius: dr, dock_border: db, dock_text: valid_color(&c.dock_text), dock_accent: valid_color(&c.dock_accent), auto_update_check: c.auto_update_check.unwrap_or(true), auto_update_install: c.auto_update_install, start_icon: c.start_icon.clone() }
 }
 
 #[tauri::command]
@@ -258,6 +260,13 @@ pub async fn set_autohide(app: AppHandle, on: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn set_prayer_notify(app: AppHandle, on: bool, lead: u32) -> Result<(), String> {
+    let mut c = current()?;
+    c.prayer_notify = Some(on);
+    c.prayer_lead = Some(lead.min(60));
+    save_and_emit(&app, &c)
+}
+#[tauri::command]
 pub async fn set_topbar_media(app: AppHandle, on: bool) -> Result<(), String> {
     let mut c = current()?;
     c.topbar_media = Some(on);
@@ -405,7 +414,7 @@ mod tests {
     use super::*;
     #[test]
     fn defaults_roundtrip_through_sanitize() {
-        let s = Settings { layout: LayoutCfg::default().sanitized(), theme: ThemeCfg::default().sanitized(), bring_to_main: false, bring_key: String::new(), floating: vec![], scales: Default::default(), top_scales: Default::default(), brightness_layout: String::new(), indicator: String::new(), start_icon: String::new(), dock_monitor: String::new(), dock_edge: "bottom".into(), dock_scale: 1.0, dock_gap: 4.0, dock_autohide: false, topbar: false, panel_opacity: 0.5, topbar_scale: 1.0, topbar_media: true, hover_lift: true, clock_date: true, bat_prefs: Default::default(), divider_width: 1.0, icon_size: 30.0, icon_gap: 6.0, dock_radius: 22.0, dock_border: 1.0, dock_text: String::new(), dock_accent: String::new(), auto_update_check: true, auto_update_install: false };
+        let s = Settings { layout: LayoutCfg::default().sanitized(), theme: ThemeCfg::default().sanitized(), bring_to_main: false, bring_key: String::new(), floating: vec![], scales: Default::default(), top_scales: Default::default(), brightness_layout: String::new(), indicator: String::new(), start_icon: String::new(), dock_monitor: String::new(), dock_edge: "bottom".into(), dock_scale: 1.0, dock_gap: 4.0, dock_autohide: false, topbar: false, panel_opacity: 0.5, topbar_scale: 1.0, topbar_media: true, prayer_notify: true, prayer_lead: 10, hover_lift: true, clock_date: true, bat_prefs: Default::default(), divider_width: 1.0, icon_size: 30.0, icon_gap: 6.0, dock_radius: 22.0, dock_border: 1.0, dock_text: String::new(), dock_accent: String::new(), auto_update_check: true, auto_update_install: false };
         assert_eq!(s.layout, LayoutCfg::default());
         assert_eq!(s.theme, ThemeCfg::default());
     }

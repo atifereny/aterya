@@ -9,6 +9,7 @@ it("event names match the backend contract", () => {
     "media://sessions",
     "mediacard://open",
     "prayer://open",
+    "prayernote://show",
     "net://open",
     "cc://open",
     "search://open",

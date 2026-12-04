@@ -24,6 +24,122 @@ pub async fn prayer_fit(app: AppHandle, height: f64) -> Result<(), String> {
     POPUP.fit(app, height).await
 }
 
+// ---- the notice ----
+
+static NOTICE: Popup = Popup::new("prayernote", 360, "prayernote://show").glass().hover();
+
+pub fn warm_notice(app: &AppHandle) {
+    NOTICE.warm(app);
+}
+
+#[tauri::command]
+pub async fn prayer_note_fit(app: AppHandle, height: f64) -> Result<(), String> {
+    NOTICE.fit(app, height).await
+}
+
+/// Payload of the notice: which time, and whether it is the lead-up ("in N minutes") or the time itself.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Note {
+    pub key: &'static str,
+    pub name: &'static str,
+    pub time: String,
+    /// 0 at the time; N minutes before it for the lead-up.
+    pub minutes_left: u32,
+}
+
+/// Shows the card under the bar, centred, for a few seconds (not taking the focus).
+fn show_note(app: &AppHandle, note: Note) {
+    use tauri::Emitter;
+    let app2 = app.clone();
+    tauri::async_runtime::spawn(async move {
+        crate::shell::set_anchor(true);
+        let mon = crate::shell::primary_monitor();
+        let cx = ((mon.right - mon.left) as f64 / 2.0) / crate::shell::anchor_k();
+        let _ = NOTICE.open_hover(app2.clone(), cx, 80.0).await;
+        // The page listens from the first moment; give it the text once it is on screen.
+        tokio_nap(250).await;
+        let _ = app2.emit("prayernote://data", note);
+        tokio_nap(8000).await;
+        let a = app2.clone();
+        let _ = app2.run_on_main_thread(move || NOTICE.hide(&a));
+    });
+}
+
+async fn tokio_nap(ms: u64) {
+    let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(Duration::from_millis(ms))).await;
+}
+
+/// What is due now: the time itself within its minute, or the lead-up `lead` minutes before. `done` holds what was
+/// already announced today so nothing is shown twice.
+pub fn due(times: &[(&'static str, &'static str, String)], now_min: u32, lead: u32, done: &mut Vec<String>) -> Option<Note> {
+    for (key, name, t) in times {
+        let Some((h, m)) = t.split_once(':') else { continue };
+        let (Ok(h), Ok(m)) = (h.parse::<u32>(), m.parse::<u32>()) else { continue };
+        let at = h * 60 + m;
+        if now_min == at && !done.iter().any(|d| d == &format!("{key}@0")) {
+            done.push(format!("{key}@0"));
+            return Some(Note { key, name, time: t.clone(), minutes_left: 0 });
+        }
+        if lead > 0 && now_min + lead == at && !done.iter().any(|d| d == &format!("{key}@{lead}")) {
+            done.push(format!("{key}@{lead}"));
+            return Some(Note { key, name, time: t.clone(), minutes_left: lead });
+        }
+    }
+    None
+}
+
+/// Checks the clock every 20 seconds; the times come from the same cache the card uses.
+pub fn start(app: AppHandle) {
+    std::thread::spawn(move || {
+        let client = match reqwest::blocking::Client::builder().timeout(Duration::from_secs(10)).build() {
+            Ok(c) => c,
+            Err(_) => return,
+        };
+        let mut day_key = String::new();
+        let mut done: Vec<String> = Vec::new();
+        let mut times: Vec<(&'static str, &'static str, String)> = Vec::new();
+        std::thread::sleep(Duration::from_secs(20));
+        loop {
+            let cfg = crate::config::Config::load(&crate::config::config_path());
+            if cfg.prayer_notify.unwrap_or(true) {
+                use chrono::Timelike;
+                let now = chrono::Local::now();
+                let today = now.date_naive();
+                if day_key != today.to_string() {
+                    let (lat, lon) = cfg.weather.lat.zip(cfg.weather.lon).unwrap_or((41.0082, 28.9784));
+                    if let Ok(d) = day(&client, today, lat, lon) {
+                        times = d.times.iter().map(|t| (t.key, t.name, t.time.clone())).collect();
+                        day_key = today.to_string();
+                        done.clear();
+                    }
+                }
+                let lead = cfg.prayer_lead.unwrap_or(10).min(60);
+                // Güneş (sunrise) is a time of day, not a prayer: no notice for it.
+                let list: Vec<_> = times.iter().filter(|t| t.0 != "gunes").cloned().collect();
+                if let Some(note) = due(&list, now.hour() * 60 + now.minute(), lead, &mut done) {
+                    log::info!("[prayer] notice: {} {} ({} min)", note.name, note.time, note.minutes_left);
+                    show_note(&app, note);
+                }
+            }
+            std::thread::sleep(Duration::from_secs(20));
+        }
+    });
+}
+
+/// A test notice, from the settings page.
+#[tauri::command]
+pub fn prayer_note_test(app: AppHandle) {
+    show_note(&app, Note { key: "ikindi", name: "İkindi", time: chrono::Local::now().format("%H:%M").to_string(), minutes_left: 0 });
+}
+
+/// The card was clicked: close it.
+#[tauri::command]
+pub fn prayer_note_close(app: AppHandle) {
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || NOTICE.hide(&a));
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Time {
     pub key: &'static str,
@@ -101,6 +217,21 @@ pub async fn prayer_times() -> Result<Prayer, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notices_fire_once_at_the_time_and_in_the_lead_up() {
+        let times = vec![("ogle", "Öğle", "12:55".to_string()), ("ikindi", "İkindi", "15:22".to_string())];
+        let mut done = Vec::new();
+        assert!(due(&times, 12 * 60 + 40, 10, &mut done).is_none(), "too early");
+        let lead = due(&times, 12 * 60 + 45, 10, &mut done).expect("10 minutes before");
+        assert_eq!((lead.key, lead.minutes_left), ("ogle", 10));
+        assert!(due(&times, 12 * 60 + 45, 10, &mut done).is_none(), "only once");
+        let now = due(&times, 12 * 60 + 55, 10, &mut done).expect("at the time");
+        assert_eq!(now.minutes_left, 0);
+        assert!(due(&times, 12 * 60 + 55, 10, &mut done).is_none());
+        assert!(due(&times, 15 * 60 + 12, 0, &mut done).is_none(), "no lead-up when it is off");
+        assert!(due(&times, 15 * 60 + 22, 0, &mut done).is_some());
+    }
 
     #[test]
     fn clock_strips_the_zone_suffix() {

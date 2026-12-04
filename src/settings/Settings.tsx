@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { StartIcon, START_ICONS } from "../lib/StartIcon";
-import { autostartGet, autostartSet, backupExport, backupImport, setAutoUpdate, updateCheck, updateInstall, updateState, type UpdateInfo, setAutohide, setTopbar, setTopbarMedia, setClockDate, setDockEdge, setHoverLift, setDividerWidth, setIcons, setLook, demo, monitorsList, setMonitorOrder, setDock, type MonitorInfo, requestState, setIndicator, setStartIcon, floatClose, floatOpen, floatPin, quitApp, setBrightnessLayout, setWidgetScale, setTopWidgetScale, restartApp, setBringKey, setBringToMain, setLayout, setTheme, useSettings, type FloatCfg, type LayoutCfg, type Settings as Cfg, type ThemeCfg, type WidgetId } from "../lib/ipc";
+import { autostartGet, autostartSet, backupExport, backupImport, setAutoUpdate, updateCheck, updateInstall, updateState, type UpdateInfo, setAutohide, setTopbar, setTopbarMedia, setPrayerNotify, prayerNoteTest, setClockDate, setDockEdge, setHoverLift, setDividerWidth, setIcons, setLook, demo, monitorsList, setMonitorOrder, setDock, type MonitorInfo, requestState, setIndicator, setStartIcon, floatClose, floatOpen, floatPin, quitApp, setBrightnessLayout, setWidgetScale, setTopWidgetScale, restartApp, setBringKey, setBringToMain, setLayout, setTheme, useSettings, type FloatCfg, type LayoutCfg, type Settings as Cfg, type ThemeCfg, type WidgetId } from "../lib/ipc";
 import { WIDGET_INFO } from "../lib/widgets";
 import { CalendarTab } from "./CalendarTab";
 import { BatteryDevices } from "./BatteryDevices";
@@ -311,6 +311,22 @@ function TopbarTab({ s }: { s: Cfg }) {
         <Switch on={s.topbar} label="Üst bar" onChange={(v) => void setTopbar(v)} />
       </div>
       <TopbarSize scale={s.topbarScale} />
+      <div className="card static">
+        <div className="meta">
+          <b>Namaz vakti bildirimi</b>
+          <span>Vakit girince barın altında kısa bir bildirim çıkar. İstersen vakitten önce de haber verir.</span>
+          <div className="sizer">
+            <span>Önceden</span>
+            {[0, 5, 10, 15, 30].map((m) => (
+              <button key={m} className={s.prayerLead === m ? "keybtn rec" : "keybtn"} onClick={() => void setPrayerNotify(s.prayerNotify, m)}>
+                {m === 0 ? "Yok" : `${m} dk`}
+              </button>
+            ))}
+            <button className="keybtn" onClick={() => void prayerNoteTest()}>Dene</button>
+          </div>
+        </div>
+        <Switch on={s.prayerNotify} label="Namaz vakti bildirimi" onChange={(v) => void setPrayerNotify(v, s.prayerLead)} />
+      </div>
       <div className="card static">
         <div className="meta">
           <b>Çalan müzik</b>

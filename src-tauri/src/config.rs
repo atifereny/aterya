@@ -210,6 +210,10 @@ pub struct Config {
     pub topbar_scale: Option<f64>,
     /// The now-playing section in the middle of the top bar; missing means on.
     pub topbar_media: Option<bool>,
+    /// A notice when a prayer time comes; missing means on.
+    pub prayer_notify: Option<bool>,
+    /// Minutes before the time the notice also appears (0 = only at the time); missing means 10.
+    pub prayer_lead: Option<u32>,
     /// App icons lift and grow under the pointer; missing means on.
     pub hover_lift: Option<bool>,
     /// The clock widget shows the date next to the time; missing means yes.

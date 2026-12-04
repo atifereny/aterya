@@ -57,6 +57,7 @@ export const EVENTS = {
   mediaSessions: "media://sessions",
   mediaCardOpen: "mediacard://open",
   prayerOpen: "prayer://open",
+  prayerNoteOpen: "prayernote://show",
   netOpen: "net://open",
   ccOpen: "cc://open",
   searchOpen: "search://open",
@@ -272,6 +273,10 @@ export const netOpenSettings = () => invoke<void>("net_open_settings");
 export const mixerHover = (who: "bar" | "card", on: boolean, iconCx: number, top: boolean) => invoke<void>("mixer_hover", { who, on, iconCx, top });
 export const prayerTimes = () => invoke<Prayer>("prayer_times");
 export const prayerHover = (who: "bar" | "card", on: boolean, iconCx: number) => invoke<void>("prayer_hover", { who, on, iconCx });
+export const prayerNoteFit = (height: number) => invoke<void>("prayer_note_fit", { height });
+export const prayerNoteTest = () => invoke<void>("prayer_note_test");
+export const prayerNoteClose = () => invoke<void>("prayer_note_close");
+export const setPrayerNotify = (on: boolean, lead: number) => invoke<void>("set_prayer_notify", { on, lead });
 export const prayerFit = (height: number) => invoke<void>("prayer_fit", { height });
 export const panelHover = (who: "bar" | "card", on: boolean, iconCx: number) => invoke<void>("panel_hover", { who, on, iconCx });
 export const panelFit = (height: number) => invoke<void>("panel_fit", { height });
@@ -317,6 +322,8 @@ export interface Settings {
   panelOpacity: number;
   topbarScale: number;
   topbarMedia: boolean;
+  prayerNotify: boolean;
+  prayerLead: number;
   hoverLift: boolean;
   clockDate: boolean;
   batPrefs: Record<string, boolean>;

@@ -202,7 +202,7 @@ impl Popup {
         let dock = crate::shell::anchor_hwnd();
         let k = unsafe { GetDpiForWindow(dock) }.max(96) as f64 / 96.0;
         let px = |v: f64| (v * k).round() as i32;
-        let (w, h) = (px(self.width_css as f64), px(height_css.clamp(120.0, 1100.0)));
+        let (w, h) = (px(self.width_css as f64), px(height_css.clamp(56.0, 1100.0)));
         let mut dr = RECT::default();
         unsafe { GetWindowRect(dock, &mut dr) }.map_err(|e| e.to_string())?;
         let mon = crate::shell::primary_monitor();
