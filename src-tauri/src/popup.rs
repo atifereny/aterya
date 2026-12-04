@@ -63,6 +63,26 @@ pub fn keep_glass_active(hwnd: windows::Win32::Foundation::HWND) {
     }
 }
 
+/// Brings `hwnd` to the foreground even when the process has not been given input (a keyboard shortcut opened it):
+/// the window that has the focus is asked to share its input queue for a moment.
+pub fn take_focus(hwnd: windows::Win32::Foundation::HWND) {
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    unsafe {
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+        let fg = GetForegroundWindow();
+        if fg == hwnd {
+            return;
+        }
+        let (me, other) = (GetCurrentThreadId(), GetWindowThreadProcessId(fg, None));
+        let linked = other != 0 && other != me && AttachThreadInput(me, other, true).as_bool();
+        let _ = BringWindowToTop(hwnd);
+        let _ = SetForegroundWindow(hwnd);
+        if linked {
+            let _ = AttachThreadInput(me, other, false);
+        }
+    }
+}
+
 pub struct Popup {
     /// Window label and the page hash (`index.html#<label>`).
     pub label: &'static str,
@@ -145,6 +165,10 @@ impl Popup {
         let app2 = app.clone();
         w.on_window_event(move |e| {
             if matches!(e, WindowEvent::Focused(false)) {
+                // The focus moving inside the popup (from its window to its page) is reported as a blur too: not a reason to close.
+                if unsafe { GetForegroundWindow() } == windows::Win32::Foundation::HWND(h as *mut _) {
+                    return;
+                }
                 self.hide(&app2);
             }
         });
@@ -215,7 +239,7 @@ impl Popup {
                     crate::shell::glass::popup_fade(me, true);
                 }
                 if !self.hover {
-                    let _ = SetForegroundWindow(me);
+                    take_focus(me);
                 }
             }
         }

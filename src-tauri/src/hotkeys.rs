@@ -33,16 +33,27 @@ fn cancel_start_menu() {
 unsafe extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if code >= 0 {
         let k = unsafe { &*(lp.0 as *const KBDLLHOOKSTRUCT) };
-        if k.flags.0 & LLKHF_INJECTED.0 == 0 {
-            let down = matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
-            let vk = k.vkCode;
-            if vk == 0x20 && held(VK_MENU) && !held(VK_SHIFT) && !held(VK_CONTROL) && !WIN_DOWN.load(Ordering::Relaxed) {
-                // Alt+Space: the search card (instead of the window menu).
-                if down {
-                    crate::search::hotkey();
-                }
-                return LRESULT(1);
+        let down = matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
+        let vk = k.vkCode;
+        // Esc: there is no separate watcher. This hook already runs; while the search card is open it also takes Esc
+        // (one flag read per key, nothing at all while the card is closed).
+        if vk == 0x1B && crate::search::is_open() {
+            if down {
+                crate::search::close_from_key();
             }
+            return LRESULT(1);
+        }
+        if vk == 0x20 && held(VK_MENU) && !held(VK_SHIFT) && !held(VK_CONTROL) && !WIN_DOWN.load(Ordering::Relaxed) {
+            // Alt+Space: the search card (instead of the window menu).
+            if down {
+                // A harmless key while Alt is held: without it the app in front sees a lone Alt tap when Alt is released,
+                // and Chromium-based apps take the focus for their menu (the card then loses it and closes).
+                cancel_start_menu();
+                crate::search::hotkey();
+            }
+            return LRESULT(1);
+        }
+        if k.flags.0 & LLKHF_INJECTED.0 == 0 {
             if vk == VK_LWIN.0 as u32 || vk == VK_RWIN.0 as u32 {
                 WIN_DOWN.store(down, Ordering::Relaxed);
             } else if WIN_DOWN.load(Ordering::Relaxed) && (0x30..=0x39).contains(&vk) && !held(VK_SHIFT) && !held(VK_CONTROL) && !held(VK_MENU) {

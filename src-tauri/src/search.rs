@@ -438,6 +438,19 @@ pub async fn search_fit(app: AppHandle, height: f64) -> Result<(), String> {
     POPUP.fit(app, height).await
 }
 
+/// Whether the card is on screen: the keyboard hook asks before it takes Esc.
+pub fn is_open() -> bool {
+    POPUP.is_open()
+}
+
+/// Esc was pressed while the card is open.
+pub fn close_from_key() {
+    if let Some(app) = APP.get() {
+        let a = app.clone();
+        let _ = app.run_on_main_thread(move || POPUP.hide(&a));
+    }
+}
+
 /// The keyboard shortcut (Alt+Space) asks for the card.
 pub fn hotkey() {
     if let Some(app) = APP.get() {

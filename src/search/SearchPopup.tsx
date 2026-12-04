@@ -75,6 +75,13 @@ export function SearchPopup() {
     return () => clearTimeout(t);
   }, [q]);
 
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && void searchClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [open]);
+
   const act = (h: SearchHit, reveal = false) => (reveal && h.kind !== "app" ? void searchReveal(h.target) : void searchOpen(h.kind, h.target));
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") return void searchClose();
