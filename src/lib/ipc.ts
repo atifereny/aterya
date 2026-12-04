@@ -58,6 +58,7 @@ export const EVENTS = {
   mediaCardOpen: "mediacard://open",
   prayerOpen: "prayer://open",
   netOpen: "net://open",
+  ccOpen: "cc://open",
   weather: "weather://changed",
   claude: "claude://changed",
   battery: "battery://changed",
@@ -228,6 +229,24 @@ export interface NetInfo {
   linkMbps: number | null;
   signal: number | null;
 }
+export interface Wifi {
+  available: boolean;
+  on: boolean;
+}
+export interface Desktops {
+  count: number;
+  current: number;
+}
+export const ccHover = (who: "bar" | "card", on: boolean, iconCx: number) => invoke<void>("cc_hover", { who, on, iconCx });
+export const ccFit = (height: number) => invoke<void>("cc_fit", { height });
+export const wifiGet = () => invoke<Wifi>("wifi_get");
+export const wifiSet = (on: boolean) => invoke<void>("wifi_set", { on });
+export const desktopsGet = () => invoke<Desktops>("desktops_get");
+export const desktopGoto = (from: number, to: number) => invoke<void>("desktop_goto", { from, to });
+export const taskView = () => invoke<void>("task_view");
+export const openSettingsPage = (page: "wifi" | "bluetooth" | "sound" | "display") => invoke<void>("open_settings_page", { page });
+export const outdevList = () => invoke<Layout[]>("outdev_list");
+export const outdevSet = (id: string) => invoke<void>("outdev_set", { id });
 export const hoverClose = () => invoke<void>("hover_close");
 export const netInfo = () => invoke<NetInfo>("net_info");
 export const netHover = (who: "bar" | "card", on: boolean, iconCx: number, top: boolean) => invoke<void>("net_hover", { who, on, iconCx, top });

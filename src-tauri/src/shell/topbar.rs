@@ -89,6 +89,8 @@ fn build(app: &AppHandle) -> Result<(), String> {
     w.run_on_main_thread(move || {
         crate::nocaption::apply(h);
         let hwnd = HWND(h as *mut _);
+        // Blurred glass behind the bar, like the macOS menu bar (square corners: it is a full-width strip).
+        crate::shell::glass::apply_popup(hwnd, 0.8, 0.0);
         if let Some(w) = APP_FOR_ZOOM.get().and_then(|a| a.get_webview_window(LABEL)) {
             let _ = w.set_zoom(zoom());
         }
@@ -104,6 +106,7 @@ fn build(app: &AppHandle) -> Result<(), String> {
             unsafe {
                 let _ = ShowWindow(hwnd, SW_SHOWNA);
             }
+            crate::shell::glass::popup_fade(hwnd, true);
         }
     })
     .map_err(|e| e.to_string())
@@ -162,6 +165,9 @@ pub fn set_visible(visible: bool) {
     if h != 0 {
         unsafe {
             let _ = ShowWindow(HWND(h as *mut _), if visible { SW_SHOWNA } else { SW_HIDE });
+        }
+        if visible {
+            crate::shell::glass::popup_fade(HWND(h as *mut _), true);
         }
     }
 }

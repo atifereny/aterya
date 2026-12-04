@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { btGet, btHover, type BtState } from "../lib/ipc";
+import { btGet, btHover, ccHover, type BtState } from "../lib/ipc";
 import { along } from "../lib/axis";
 import { BtIcon, batColor } from "./BtIcons";
 
@@ -34,8 +34,8 @@ export function useBluetooth(): BtState {
 function useHoverOpen(ref: React.RefObject<HTMLDivElement | null>) {
   const top = location.hash === "#topbar";
   return {
-    onMouseEnter: () => void btHover("bar", true, along(ref.current!.getBoundingClientRect()), top),
-    onMouseLeave: () => void btHover("bar", false, 0, top),
+    onMouseEnter: () => void (top ? ccHover("bar", true, along(ref.current!.getBoundingClientRect())) : btHover("bar", true, along(ref.current!.getBoundingClientRect()), top)),
+    onMouseLeave: () => void (top ? ccHover("bar", false, 0) : btHover("bar", false, 0, top)),
   };
 }
 

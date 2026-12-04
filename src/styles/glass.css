@@ -887,3 +887,73 @@ html[data-theme="light"] .tb-scaled .system .sys-btn svg { color: #15151a; }
 .nt-btn { align-self: stretch; padding: 9px 12px; }
 html[data-theme="light"] .mx.net { color: #15151a; }
 @media (prefers-reduced-motion: reduce) { .mx.net.mcard, .mx.net.mcard.in, .mx.mcard:has(.mx-box), .mx.mcard.in:has(.mx-box) { transition: none; } .nt-box > * { transition: none; } }
+
+/* ---- Control center ---- */
+html:has(.cc), html:has(.cc) body, html:has(.cc) #root { background: transparent; }
+.mx.cc.mcard { padding: 0; overflow: hidden; border-radius: 26px; opacity: 1; clip-path: inset(0 calc(50% - 150px) calc(100% - 34px) calc(50% - 150px) round 12px); transition: clip-path 200ms cubic-bezier(0.4, 0, 0.8, 0.2); }
+.mx.cc.mcard.in { clip-path: inset(0 0 0 0 round 26px); transition: clip-path 460ms cubic-bezier(0.22, 1, 0.36, 1); }
+.cc-box { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.cc-box > * { opacity: 0; transform: translateY(8px); transition: opacity 120ms ease, transform 120ms ease; }
+.cc.in .cc-box > * { opacity: 1; transform: none; transition: opacity 340ms ease, transform 460ms cubic-bezier(0.22, 1, 0.36, 1); }
+.cc.in .cc-box > :nth-child(2) { transition-delay: 70ms; }
+.cc.in .cc-box > :nth-child(3) { transition-delay: 110ms; }
+.cc.in .cc-box > :nth-child(4) { transition-delay: 150ms; }
+.cc-grid { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto auto; gap: 10px; }
+.cc-tile { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 10px; border-radius: 22px; background: rgba(255, 255, 255, 0.1); cursor: pointer; min-width: 0; position: relative; transition: background 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+.cc-tile:hover { background: rgba(255, 255, 255, 0.16); }
+.cc-tile:active { transform: scale(0.97); }
+.cc-net { grid-column: 1; grid-row: 1; }
+.cc-bt { grid-column: 1; grid-row: 2; }
+.cc-dot { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.16); color: rgba(255, 255, 255, 0.85); transition: background 260ms ease, color 260ms ease, box-shadow 260ms ease; }
+.cc-dot svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.cc-tile.on .cc-dot { background: #2f7bff; color: #fff; box-shadow: 0 0 14px rgba(47, 123, 255, 0.5); }
+.cc-tt { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+.cc-tt b { font-size: 13.5px; font-weight: 700; }
+.cc-tt em { font-style: normal; font-size: 11.5px; opacity: 0.65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-chev { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; opacity: 0.55; flex: none; transition: background 200ms ease, opacity 200ms ease; }
+.cc-chev:hover { background: rgba(255, 255, 255, 0.16); opacity: 1; }
+.cc-desk { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 12px; border-radius: 22px; background: rgba(255, 255, 255, 0.1); }
+.cc-desk > b { font-size: 13.5px; font-weight: 700; }
+.cc-dots { display: flex; flex-wrap: wrap; gap: 6px; }
+.cc-dots button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.12); color: inherit; font: 700 12px "Segoe UI Variable", "Segoe UI", sans-serif; cursor: pointer; transition: background 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease; }
+.cc-dots button:hover { background: rgba(255, 255, 255, 0.22); transform: translateY(-1px); }
+.cc-dots button.on { background: #fff; color: #15151a; }
+.cc-desk-ctl { display: flex; justify-content: space-between; }
+.cc-desk-ctl button { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: inherit; display: grid; place-items: center; cursor: pointer; transition: background 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease; }
+.cc-desk-ctl button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); transform: scale(1.08); }
+.cc-desk-ctl button:disabled { opacity: 0.3; cursor: default; }
+.cc-sec { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 22px; background: rgba(255, 255, 255, 0.1); }
+.cc-sec > b, .cc-sec-h b { font-size: 13.5px; font-weight: 700; }
+.cc-sec-h { display: flex; align-items: center; justify-content: space-between; }
+.cc-link { display: inline-flex; align-items: center; gap: 4px; max-width: 200px; border: 0; background: none; color: inherit; opacity: 0.7; font: 600 11.5px "Segoe UI Variable", "Segoe UI", sans-serif; cursor: pointer; padding: 3px 6px; border-radius: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: background 200ms ease, opacity 200ms ease; }
+.cc-link:hover { opacity: 1; background: rgba(255, 255, 255, 0.12); }
+.cc-hint, .cc-empty { font-size: 11px; opacity: 0.55; }
+.cc-slide { position: relative; height: 32px; }
+.cc-slide-ic { position: absolute; left: 9px; top: 0; bottom: 0; display: grid; place-items: center; z-index: 2; color: #1a1a1f; pointer-events: none; }
+.cc-slide-ic > * { pointer-events: auto; }
+.cc-mute { background: none; border: 0; padding: 0; color: inherit; display: grid; place-items: center; cursor: pointer; mix-blend-mode: normal; }
+.cc-slide input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 0; border-radius: 16px; outline: none; cursor: pointer; background: linear-gradient(to right, #fff var(--p, 0%), rgba(255, 255, 255, 0.2) var(--p, 0%)); transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.cc-slide input[type="range"]:hover { transform: scaleY(1.06); }
+.cc-slide input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 0; height: 0; }
+.cc-slide:not(:has(.cc-mute)) .cc-slide-ic { color: #1a1a1f; }
+.cc-slide:has(.cc-mute) .cc-mute { color: #1a1a1f; }
+.cc-list { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 18px; background: rgba(255, 255, 255, 0.08); animation: tbm-in 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+.cc-list.in-sec { background: rgba(0, 0, 0, 0.12); }
+.cc-item { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px 0 6px; border: 0; border-radius: 12px; background: none; color: inherit; font: 600 12.5px "Segoe UI Variable", "Segoe UI", sans-serif; cursor: pointer; text-align: left; transition: background 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.cc-item:hover { background: rgba(255, 255, 255, 0.12); transform: translateX(2px); }
+.cc-item-ic { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.12); flex: none; }
+.cc-item.on .cc-item-ic { background: #2f7bff; }
+.cc-item-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-item em { font-style: normal; font-size: 11px; opacity: 0.6; }
+.cc-empty { padding: 6px 8px; }
+html[data-theme="light"] .mx.cc { color: #15151a; }
+html[data-theme="light"] .cc-slide input[type="range"] { background: linear-gradient(to right, #15151a var(--p, 0%), rgba(0, 0, 0, 0.14) var(--p, 0%)); }
+
+/* The bar's control center button. */
+.tb-cc { display: grid; place-items: center; width: 28px; height: 26px; border-radius: 8px; cursor: default; margin-right: 2px; transition: background 200ms ease; }
+.tb-cc:hover { background: rgba(255, 255, 255, 0.14); }
+@media (prefers-reduced-motion: reduce) { .mx.cc.mcard, .mx.cc.mcard.in { transition: none; } .cc-box > * { transition: none; } }
+
+/* Apple-style bar: the window blur shows through a thin tint, a hairline under it. */
+.topbar { background: rgba(24, 24, 28, 0.30); border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", sans-serif; letter-spacing: 0.005em; }
+.tb-app b { font-weight: 700; }

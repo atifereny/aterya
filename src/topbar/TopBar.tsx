@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EVENTS, batteryGet, hoverClose, setAnchor, panelHover, prayerHover, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
+import { EVENTS, batteryGet, ccHover, hoverClose, setAnchor, panelHover, prayerHover, requestState, useEvent, useSettings, type AppEntry, type Battery, type WidgetId } from "../lib/ipc";
 import { applyLook } from "../lib/look";
 import { MediaCenter } from "./MediaCenter";
 import { WIDGET_INFO } from "../lib/widgets";
@@ -11,6 +11,27 @@ const speed = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB/s` : b >= 1
 const hot = (t: number) => (t >= 85 ? "#f87171" : t >= 70 ? "#fbbf24" : "#34d399");
 
 const STATS: WidgetId[] = ["cpuring", "gpuring", "memory"];
+
+/** The control center button: two toggles, like macOS. The card opens while the pointer rests on it. */
+function CcButton() {
+  const ref = useRef<HTMLSpanElement>(null);
+  return (
+    <span
+      ref={ref}
+      className="tb-cc"
+      aria-label="Denetim Merkezi"
+      onMouseEnter={() => { const r = ref.current!.getBoundingClientRect(); void ccHover("bar", true, r.left + r.width / 2); }}
+      onMouseLeave={() => void ccHover("bar", false, 0)}
+    >
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <rect x="3" y="4" width="18" height="7" rx="3.5" />
+        <circle cx="16.5" cy="7.5" r="1.6" fill="currentColor" stroke="none" />
+        <rect x="3" y="13" width="18" height="7" rx="3.5" />
+        <circle cx="7.5" cy="16.5" r="1.6" fill="currentColor" stroke="none" />
+      </svg>
+    </span>
+  );
+}
 
 /** Middle of the CPU / GPU / RAM group on the bar, CSS px. */
 function statsCenter(): number {
@@ -149,6 +170,7 @@ export function TopBar() {
                 }
               : {})}
           >
+            {id === "clock" && <CcButton />}
             <Item id={id} />
           </div>
         ))}

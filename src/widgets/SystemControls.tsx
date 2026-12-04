@@ -1,6 +1,6 @@
 import { along } from "../lib/axis";
 import { useRef } from "react";
-import { EVENTS, mixerHover, netHover, openQuickSettings, outdevToggle, setVolume, toggleMute, useEvent, type SystemState } from "../lib/ipc";
+import { EVENTS, ccHover, mixerHover, netHover, openQuickSettings, outdevToggle, setVolume, toggleMute, useEvent, type SystemState } from "../lib/ipc";
 import { stepVolume } from "../lib/clock";
 import { NetworkIcon, SpeakerIcon } from "./icons";
 
@@ -21,8 +21,8 @@ export function SystemControls() {
         onPointerDown={() => { langAtDown.current = langOpen; }}
         className="big sys-btn"
         title={`Ses %${s.volume}`}
-        onMouseEnter={() => void mixerHover("bar", true, along(vol.current!.getBoundingClientRect()), top)}
-        onMouseLeave={() => void mixerHover("bar", false, 0, top)}
+        onMouseEnter={() => void (top ? ccHover("bar", true, along(vol.current!.getBoundingClientRect())) : mixerHover("bar", true, along(vol.current!.getBoundingClientRect()), top))}
+        onMouseLeave={() => void (top ? ccHover("bar", false, 0) : mixerHover("bar", false, 0, top))}
         onClick={() => void toggleMute()}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -38,8 +38,8 @@ export function SystemControls() {
         ref={net}
         className={s.network === "offline" ? "big sys-btn net-off" : "big sys-btn"}
         title={NET_LABEL[s.network]}
-        onMouseEnter={() => void netHover("bar", true, along(net.current!.getBoundingClientRect()), top)}
-        onMouseLeave={() => void netHover("bar", false, 0, top)}
+        onMouseEnter={() => void (top ? ccHover("bar", true, along(net.current!.getBoundingClientRect())) : netHover("bar", true, along(net.current!.getBoundingClientRect()), top))}
+        onMouseLeave={() => void (top ? ccHover("bar", false, 0) : netHover("bar", false, 0, top))}
         onClick={() => void openQuickSettings()}
       >
         <NetworkIcon kind={s.network} />

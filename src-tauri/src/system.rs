@@ -209,7 +209,7 @@ pub async fn toggle_mute() -> Result<(), String> {
     with_endpoint(|ep| unsafe { ep.SetMute(!ep.GetMute()?.as_bool(), std::ptr::null()) }).await
 }
 
-fn send_win_combo(key: VIRTUAL_KEY) -> Result<(), String> {
+pub(crate) fn send_win_combo(key: VIRTUAL_KEY) -> Result<(), String> {
     let k = |vk: VIRTUAL_KEY, up: bool| INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 {

@@ -256,6 +256,18 @@ fn set_default_device(id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The sound output devices; `hkl` is the device id.
+#[tauri::command]
+pub fn outdev_list() -> Vec<Layout> {
+    devices()
+}
+
+/// Makes a sound output device the default one.
+#[tauri::command]
+pub fn outdev_set(id: String) -> Result<(), String> {
+    set_default_device(&id)
+}
+
 #[tauri::command]
 pub fn lang_list() -> Vec<Layout> {
     let id = APP_MENU.lock().unwrap().clone();

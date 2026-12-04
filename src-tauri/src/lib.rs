@@ -26,6 +26,7 @@ mod panel;
 mod mediacard;
 mod prayer;
 mod net;
+mod controlcenter;
 mod popup;
 mod mixer;
 mod screentime;
@@ -189,12 +190,13 @@ pub fn run() {
                 mediacard::warm(&h);
                 prayer::warm(&h);
                 net::warm(&h);
+                controlcenter::warm(&h);
                 tip::warm(&h);
                 langpop::warm(&h);
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![state::request_state, media::media_control, media::media_session_control, media::media_volume_get, media::media_timeline, media::media_seek, media::media_shuffle, media::media_repeat, media::media_open_app, mediacard::media_card_hover, mediacard::media_card_fit, prayer::prayer_hover, prayer::prayer_fit, prayer::prayer_times, popup::hover_close, net::net_hover, net::net_fit, net::net_info, net::net_open_settings, media::media_volume_set, media::media_mute_set,
+        .invoke_handler(tauri::generate_handler![state::request_state, media::media_control, media::media_session_control, media::media_volume_get, media::media_timeline, media::media_seek, media::media_shuffle, media::media_repeat, media::media_open_app, mediacard::media_card_hover, mediacard::media_card_fit, prayer::prayer_hover, prayer::prayer_fit, prayer::prayer_times, popup::hover_close, net::net_hover, controlcenter::cc_hover, controlcenter::cc_fit, controlcenter::wifi_get, controlcenter::wifi_set, controlcenter::desktops_get, controlcenter::desktop_goto, controlcenter::task_view, controlcenter::open_settings_page, langpop::outdev_list, langpop::outdev_set, net::net_fit, net::net_info, net::net_open_settings, media::media_volume_set, media::media_mute_set,
             system::set_volume,
             system::toggle_mute,
             system::open_quick_settings,
