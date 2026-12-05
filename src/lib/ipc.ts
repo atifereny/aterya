@@ -117,6 +117,7 @@ export function useEvent<T>(name: string, initial: T): T {
 const sample = <T,>(real: () => Promise<T>, fake: T): Promise<T> => (demo.on ? Promise.resolve(fake) : real());
 
 export const requestState = () => invoke<void>("request_state");
+export const appsReorder = (ids: string[]) => invoke<void>("apps_reorder", { ids });
 export const appClick = (id: string) => invoke<void>("app_click", { id });
 export const startMenu = () => invoke<void>("start_menu");
 export const trayClick = (id: string, button: string, x: number, y: number) =>

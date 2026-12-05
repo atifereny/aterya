@@ -209,6 +209,7 @@ pub fn run() {
             system::show_desktop, system::lang_get, system::lang_switch, langpop::lang_list, langpop::lang_pop_toggle, langpop::outdev_pop_toggle, langpop::app_menu_toggle, langpop::lang_select,
             shell::set_pill_bounds,
             apps::pins::app_click,
+            apps::pins::apps_reorder,
             apps::pins::start_menu,
             apps::preview::preview_hover, apps::preview::preview_leave, apps::preview::preview_enter,
             apps::preview::preview_items, apps::preview::activate_window, apps::preview::close_window,

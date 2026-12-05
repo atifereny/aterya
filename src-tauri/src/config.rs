@@ -238,6 +238,8 @@ pub struct Config {
     /// Start with Windows: None until the first run decided, then the user's choice.
     pub autostart: Option<bool>,
     pub pins: Vec<Pin>,
+    /// Dock order of the apps as the user dragged them (group ids); apps not listed come after, as they arrive.
+    pub app_order: Vec<String>,
     /// Ids of Windows-taskbar pins the user removed from the dock; they stay off the dock.
     pub hidden_pins: Vec<String>,
     pub weather: WeatherCfg,

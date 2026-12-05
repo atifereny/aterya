@@ -58,6 +58,31 @@ static HOOK_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsiz
 static THREAD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 const WM_PINS: u32 = WM_APP + 7;
 
+/// The dragged dock order, lowercased group ids.
+static DRAGGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Puts the apps listed in `order` first, in that order; the rest keep theirs behind them.
+fn arrange(keys: &mut [(String, bool)], order: &[String]) {
+    keys.sort_by_key(|(k, _)| order.iter().position(|o| o == k).unwrap_or(usize::MAX));
+}
+
+/// Replace the dragged order and refresh the row.
+pub fn set_order(ids: &[String]) {
+    *DRAGGED.lock().unwrap() = ids.iter().map(|i| i.to_lowercase()).collect();
+    let pins = PINS.lock().unwrap().clone();
+    set_pins(pins); // the same pins: only to make the row rebuild
+}
+
+#[cfg(test)]
+mod order_tests {
+    #[test]
+    fn dragged_apps_lead_in_their_order() {
+        let mut keys: Vec<(String, bool)> = ["a", "b", "c", "d"].map(|k| (k.to_string(), false)).into();
+        super::arrange(&mut keys, &["c".into(), "gone".into(), "a".into()]);
+        assert_eq!(keys.iter().map(|k| k.0.as_str()).collect::<Vec<_>>(), ["c", "a", "b", "d"]);
+    }
+}
+
 /// Unread count in a window title: "(3) Name", "[3] Name" or "Name (3)". 0 when there is none.
 fn title_badge(t: &str) -> u32 {
     let t = t.trim();
@@ -187,6 +212,7 @@ pub fn minimize(hwnd: isize) {
 // shortcut: pins are read once at start so config edits need a restart, upgrade when pin editing lands.
 pub fn start(app: AppHandle, pins: Vec<Pin>) {
     *PINS.lock().unwrap() = pins;
+    *DRAGGED.lock().unwrap() = crate::config::Config::load(&crate::config::config_path()).app_order.iter().map(|i| i.to_lowercase()).collect();
     if CTX.set(Ctx { app }).is_err() {
         return;
     }
@@ -452,8 +478,9 @@ unsafe fn refresh() {
             order.push(k);
         }
     }
-    let keys: Vec<(String, bool)> =
+    let mut keys: Vec<(String, bool)> =
         pin_keys.iter().cloned().map(|k| (k, true)).chain(order.iter().cloned().map(|k| (k, false))).collect();
+    arrange(&mut keys, &DRAGGED.lock().unwrap());
 
     let mut entries = Vec::new();
     let mut pending = Vec::new();

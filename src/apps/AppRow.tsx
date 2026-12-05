@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { appClick, appMenuToggle, tipHide, tipShow, AppEntry, EVENTS, previewHover, previewLeave, startMenu, useEvent, useSettings } from "../lib/ipc";
+import { appClick, appsReorder, appMenuToggle, tipHide, tipShow, AppEntry, EVENTS, previewHover, previewLeave, startMenu, useEvent, useSettings } from "../lib/ipc";
 import { StartIcon } from "../lib/StartIcon";
 import { ICON_GAP, iconSizeFor } from "../lib/fit";
-import { along } from "../lib/axis";
+import { along, isVertical } from "../lib/axis";
 
 const MAX_DOTS = 4; // one dot per open window, capped so the row stays tidy
 
@@ -59,11 +59,48 @@ export function AppRow({ availablePx }: { availablePx: number }) {
     window.clearTimeout(tipTimer.current);
     void tipHide();
   };
+  // Press and drag an app to move it: the row reorders under the pointer and the new order is saved on release.
+  const [order, setOrder] = useState<string[] | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const press = useRef<{ id: string; x: number; y: number } | null>(null);
+  const dragged = useRef(false); // the release that ends a drag must not count as a click
+  useEffect(() => {
+    if (!press.current) setOrder(null); // the backend's list has arrived
+  }, [apps]);
+  const rank = (id: string) => {
+    const i = order?.indexOf(id) ?? -1;
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const shown = order ? [...rows].sort((a, b) => rank(a.app.id) - rank(b.app.id)) : rows;
+  const dragEnd = () => {
+    if (press.current && dragged.current && order) void appsReorder(order);
+    press.current = null;
+    setDragId(null);
+  };
+  const dragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const p = press.current;
+    if (!p) return;
+    if (!(e.buttons & 1)) return dragEnd();
+    if (!dragged.current) {
+      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return;
+      dragged.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDragId(p.id);
+      hideTip();
+      void previewLeave();
+    }
+    const pos = isVertical() ? e.clientY : e.clientX;
+    const others = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-app]")].filter((el) => el.dataset.app !== p.id);
+    const at = others.filter((el) => along(el.getBoundingClientRect()) < pos).length;
+    const next = others.map((el) => el.dataset.app!);
+    next.splice(at, 0, p.id);
+    setOrder((o) => (o && o.join("\n") === next.join("\n") ? o : next));
+  };
   const gap = cfg?.iconGap ?? ICON_GAP;
   const size = iconSizeFor(apps.length + 1, availablePx, cfg?.iconSize, gap);
   const box = { width: size + 12, height: size + 12 };
   return (
-    <div className="app-row" data-apps style={{ display: "flex", flexDirection: cfg?.dockEdge === "left" || cfg?.dockEdge === "right" ? "column" : "row", alignItems: "center", gap }}>
+    <div className={dragId ? "app-row dragging" : "app-row"} data-apps onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd} style={{ display: "flex", flexDirection: cfg?.dockEdge === "left" || cfg?.dockEdge === "right" ? "column" : "row", alignItems: "center", gap }}>
       <div className="app" style={box} onMouseEnter={(e) => showTip("Başlat", "Windows", "", e.currentTarget)} onMouseLeave={hideTip} onClick={() => { hideTip(); void startMenu(); }}
         onPointerDown={() => { menuAtDown.current = menuOpen; }}
         onContextMenu={(e) => {
@@ -74,12 +111,14 @@ export function AppRow({ availablePx }: { availablePx: number }) {
         }}>
         <StartIcon kind={startIcon} size={size * 0.8} />
       </div>
-      {rows.map(({ app: a, state }) => (
+      {shown.map(({ app: a, state }) => (
         <div
           key={a.id}
-          className={`app${a.attention ? " attn" : ""}${state === "in" ? " enter" : state === "leaving" ? " leaving" : ""}`}
+          data-app={state === "leaving" ? undefined : a.id}
+          className={`app${dragId === a.id ? " held" : ""}${a.attention ? " attn" : ""}${state === "in" ? " enter" : state === "leaving" ? " leaving" : ""}`}
           style={box}
           onMouseEnter={(e) => {
+            if (press.current && dragged.current) return;
             if (a.windowCount > 0) {
               const r = e.currentTarget.getBoundingClientRect();
               void previewHover(a.id, along(r));
@@ -91,7 +130,11 @@ export function AppRow({ availablePx }: { availablePx: number }) {
             hideTip();
             void previewLeave();
           }}
-          onPointerDown={() => { menuAtDown.current = menuOpen; }}
+          onPointerDown={(e) => {
+            menuAtDown.current = menuOpen;
+            dragged.current = false;
+            if (e.button === 0) press.current = { id: a.id, x: e.clientX, y: e.clientY };
+          }}
           onContextMenu={(e) => {
             e.preventDefault();
             e.stopPropagation(); // the dock bar behind opens the settings on right-click
@@ -100,6 +143,7 @@ export function AppRow({ availablePx }: { availablePx: number }) {
             void appMenuToggle(along(r), a.id, menuAtDown.current);
           }}
           onClick={() => {
+            if (dragged.current) return;
             hideTip();
             void previewLeave();
             void appClick(a.id);

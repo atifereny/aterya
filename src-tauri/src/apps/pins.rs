@@ -173,6 +173,22 @@ fn click(id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The apps were dragged into a new order on the dock. Closed apps dragged earlier stay remembered, behind these.
+#[tauri::command]
+pub fn apps_reorder(app: tauri::AppHandle, ids: Vec<String>) -> Result<(), String> {
+    let mut c = crate::settings::current()?;
+    let mut order = ids;
+    for old in std::mem::take(&mut c.app_order) {
+        if !order.iter().any(|i| i.eq_ignore_ascii_case(&old)) {
+            order.push(old);
+        }
+    }
+    order.truncate(100);
+    tracker::set_order(&order);
+    c.app_order = order;
+    crate::settings::save_and_emit(&app, &c)
+}
+
 #[tauri::command]
 pub async fn app_click(id: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || click(&id)).await.map_err(|e| e.to_string())?

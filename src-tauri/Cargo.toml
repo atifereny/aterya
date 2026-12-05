@@ -1,6 +1,6 @@
 [package]
 name = "custom_taskbar"
-version = "0.1.14"
+version = "0.1.15"
 description = "ErenOS"
 authors = ["you"]
 edition = "2024"
