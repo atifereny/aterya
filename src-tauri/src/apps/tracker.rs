@@ -373,6 +373,22 @@ unsafe fn aumid_of(h: HWND) -> Option<String> {
     }
 }
 
+/// AUMID of a packaged (Store) app, asked of its process: such windows often carry none of their own, and the
+/// taskbar pin names the app by exactly this id.
+unsafe fn package_aumid(h: HWND) -> Option<String> {
+    use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
+    unsafe {
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut buf = [0u16; 260];
+        let mut len = buf.len() as u32;
+        let r = GetApplicationUserModelId(p, &mut len, Some(PWSTR(buf.as_mut_ptr())));
+        let _ = CloseHandle(p);
+        (r.0 == 0 && len > 1).then(|| String::from_utf16_lossy(&buf[..len as usize - 1]))
+    }
+}
+
 fn stem(path: &str) -> String {
     Path::new(path).file_stem().map_or(path.into(), |s| s.to_string_lossy().into_owned())
 }
@@ -403,7 +419,7 @@ unsafe fn refresh() {
         // shortcut: AUMID-first grouping can split a Win32 app that sets an explicit AUMID from its
         // exe-path pin, upgrade by mapping the AUMID back to its exe when that shows up.
         // Explorer windows set no AUMID; group them under the id of the taskbar's File Explorer pin.
-        let aumid = unsafe { aumid_of(h) }
+        let aumid = unsafe { aumid_of(h).or_else(|| package_aumid(h)) }
             .or_else(|| exe.to_lowercase().ends_with(r"\explorer.exe").then(|| "Microsoft.Windows.Explorer".to_string()));
         let id = aumid.as_ref().map_or(exe.clone(), |a| format!("aumid:{a}"));
         let key = id.to_lowercase();

@@ -1,6 +1,6 @@
 [package]
 name = "custom_taskbar"
-version = "0.1.13"
+version = "0.1.14"
 description = "ErenOS"
 authors = ["you"]
 edition = "2024"
@@ -42,7 +42,7 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell", "Win32_UI_HiDpi", "Win32_System_Registry", "Win32_System_WinRT", "Win32_System_WinRT_Composition", "System", "UI_Composition", "UI_Composition_Desktop", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_Shell_Common", "Win32_System_DataExchange", "Win32_UI_Controls_Dialogs", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging",
   "Win32_Storage_EnhancedStorage", "Win32_Storage_Xps", "Win32_Storage_FileSystem", "Win32_System_Variant",
   "Media_Control", "Storage_Streams", "Foundation",
-  "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_Devices_FunctionDiscovery",
+  "Win32_Storage_Packaging_Appx", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_Devices_FunctionDiscovery",
   "Win32_Networking_NetworkListManager", "Networking", "Networking_Connectivity",
   "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Devices_Radios", "Foundation_Collections",
 ] }
